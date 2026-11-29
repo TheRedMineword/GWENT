@@ -300,9 +300,15 @@ function addMessage(type, text) {
   }
   if (parse_type === "$$valexample$$") {
     if (type === "me") {
-      parse_type = deepClone(player_me.name);
+      parse_type = deepClone(
+        player_me?.name ??
+          getUiStrngDefinesJS("players.me") ??
+          getUiStrngDefinesJS("players.me"),
+      );
     } else {
-      parse_type = deepClone(player_op.name);
+      parse_type = deepClone(
+        player_op?.name ?? getUiStrngDefinesJS("players.op"),
+      );
     }
   }
   div.textContent = `${parse_type}: ${text}`;
