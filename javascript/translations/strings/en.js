@@ -1353,8 +1353,10 @@ ui_error_strings: {
     topic: "STEALMATE",
     reasons: {
       fall: "Server Message: \"%s\", Match Cancelled",
-      server_update: "Match Cancelled; Game was updated and clients are about to restart"
-    }
+      server_update: "Match Cancelled; Game was updated and clients are about to restart",
+      softlock: "Headless Chicken Trigger cancelled the game!\n H.C.T. dedected possible softlock after crash in one of the players!\n\nThe game had to be cancelled in response to a client request."
+    },
+    returncoin: "Returning to customization in"
   },
   nolobbies: {
     reason: "Creating lobbies is temporarily disabled.\nReason: \"%s\"",
@@ -1364,5 +1366,9 @@ ui_error_strings: {
     reason: "Authentication failed. Please reload the page. \nServer message: \"%s\"\n\nIf this is a mistake, please report it as a bug!",
     reasonless: "Authentication failed. Please reload the page.\n\nIf it keeps happening, please report it as a bug!"
   }
-}
+},
+randomhintvalueleftsomehwereinthiscode__ui_something_something_clickanywhere: {
+    cancel: "Click anywhere in empty space to cancel",
+    pick: "Click the middle card to select it",
+  }
 };

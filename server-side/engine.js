@@ -139,7 +139,8 @@ const blockedRelayTypes = new Set([
   // server-only notices: a client must never be able to forge these to its opponent
   "update_stalemate_restart",
   "lobby_locked",
-  "auth_failed"
+  "auth_failed",
+  "moderation"
 ]);
 
 const ADMIN_ENDPOINT_LOGIN = process.env.ADMIN_ENDPOINT_LOGIN;
@@ -313,21 +314,38 @@ const heartbeatWaiting = new Map();
 
 const recentPushes = new Map(); // key: sha -> { sha, before, files, commits, repo, ref, time }
 
-// ---- update review lock ----
-// While a GitHub deployment is waiting for review/approval, NEW lobbies are refused.
-// Existing lobbies are left untouched. Auto-expires so a lost webhook can never lock forever.
-const UPDATE_LOCK_MAX_MS = 6 * 60 * 60 * 1000;
+// ---- update lock ----
+// A NEW commit (push webhook) or a deployment waiting for review blocks NEW lobbies.
+// Existing lobbies are left untouched. The lock is released when the deployment
+// webhook reports a result (success / failure / error / inactive), and in any case
+// automatically after UPDATE_LOCK_MAX_MS (3 min) so a lost webhook can never lock forever.
+const UPDATE_LOCK_MAX_MS = 3 * 60 * 1000;
 let updateReviewPendingSince = 0;
+let updateLockSha = null;
 const UPDATE_LOCK_MESSAGE =
-  "An update is waiting for review, so creating new lobbies is temporarily disabled. Please try again in a few minutes.";
+  "A new update was just published, so creating new lobbies is temporarily disabled. Please try again in a minute or two.";
 function isUpdateReviewPending() {
   if (!updateReviewPendingSince) return false;
   if (Date.now() - updateReviewPendingSince > UPDATE_LOCK_MAX_MS) {
-    console.warn("[UPDATE] review lock expired (no resolving webhook received), unlocking");
+    console.warn("[UPDATE] lobby lock expired after 3 min (no resolving webhook received), unlocking");
     updateReviewPendingSince = 0;
+    updateLockSha = null;
     return false;
   }
   return true;
+}
+function lockLobbiesForUpdate(sha) {
+  // (re)start the 3 min window only when a different commit arrives or no lock is active
+  if (!isUpdateReviewPending() || (sha && sha !== updateLockSha)) {
+    updateReviewPendingSince = Date.now();
+    updateLockSha = sha || null;
+    console.log(`[UPDATE] lobby creation locked (max 3 min) sha=${sha ? String(sha).slice(0, 7) : "?"}`);
+  }
+}
+function unlockLobbiesForUpdate(why) {
+  if (updateReviewPendingSince) console.log(`[UPDATE] ${why} -> new lobbies allowed again`);
+  updateReviewPendingSince = 0;
+  updateLockSha = null;
 }
 // ---- manual (admin) temporary lobby lock ----
 let manualLockUntil = 0;
@@ -348,7 +366,12 @@ function getLobbyLock() {
     };
   }
   if (isUpdateReviewPending()) {
-    return { locked: true, reason: "update_review_pending", message: UPDATE_LOCK_MESSAGE, until: 0 };
+    return {
+      locked: true,
+      reason: "update_review_pending",
+      message: UPDATE_LOCK_MESSAGE,
+      until: updateReviewPendingSince + UPDATE_LOCK_MAX_MS,
+    };
   }
   return { locked: false, reason: null, message: "", until: 0 };
 }
@@ -1205,6 +1228,10 @@ function originMatches(origin) {
 }
 
 function streamOriginAllowed(req) {
+  // A request that identifies the player with a userid field may come from any origin
+  // (the userid must still belong to a connected player, checked in /stream).
+  if (String(req.query.userid || "").trim()) return true;
+
   const claimed = String(req.query.orygin || "");
   const header = req.headers.origin;
 
@@ -1272,7 +1299,7 @@ const slog = (...args) => {
 };
 
 router.get("/stream", (req, res) => {
-  const id = String(req.query.id || "");
+  const id = String(req.query.userid || req.query.id || "");
 
   slog("connect attempt", {
     id,
@@ -1888,6 +1915,258 @@ router.post("/api/login", async (req, res) => {
     });
   }
 });
+// ---------------------------------------------------------------------------
+// Chat word filter (env: bad_words)
+//
+// bad_words={"warn":["regex","badword"],"block":[],"mute":[]}
+//   warn  - message IS still sent; the sender gets a warning in the same HTTP reply
+//   block - message is NOT sent (403), plus a stream event (popup) for the sender
+//   mute  - like block, plus the sender cannot chat for bad_words_mute_minutes
+//           (env, default 10, max 1440). Mutes are tracked per playerId.
+//
+// Entries are case-insensitive. A plain word (letters / digits / spaces only) matches
+// WHOLE words only; anything else is used as a regex as-is. If several lists match,
+// the strictest wins (mute > block > warn). Read once on start (restart to change it).
+// ---------------------------------------------------------------------------
+const BAD_WORD_LEVELS = ["mute", "block", "warn"]; // strictest first
+
+// POST /api/message delivers the chat line to `player_id` (see targetPlayer below), so by
+// default that id is the RECIPIENT and the sender is the other player in the session.
+// If your client sends its OWN id as player_id, set this to false.
+const CHAT_PLAYER_ID_IS_RECIPIENT = true;
+
+function compileBadWord(entry) {
+  const srcText = String(entry ?? "").trim();
+  if (!srcText) return null;
+  const isPlain = /^[\p{L}\p{N}\s'_-]+$/u.test(srcText);
+  const body = isPlain
+    ? "(?<![\\p{L}\\p{N}])" +
+      srcText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+") +
+      "(?![\\p{L}\\p{N}])"
+    : srcText;
+  for (const flags of ["iu", "i"]) {
+    try {
+      return { source: srcText, re: new RegExp(body, flags) };
+    } catch (e) {}
+  }
+  process.stderr.write("bad_words: invalid pattern skipped: " + srcText + "\n");
+  return null;
+}
+
+function parseBadWordsEnv() {
+  const out = { warn: [], block: [], mute: [] };
+  const raw = process.env.bad_words;
+  if (!raw) return out;
+  let cfg;
+  try {
+    cfg = JSON.parse(raw);
+  } catch (e) {
+    process.stderr.write("bad_words env is not valid JSON: " + e.message + "\n");
+    return out;
+  }
+  for (const level of BAD_WORD_LEVELS) {
+    out[level] = (Array.isArray(cfg?.[level]) ? cfg[level] : [])
+      .map(compileBadWord)
+      .filter(Boolean);
+  }
+  return out;
+}
+
+const badWords = parseBadWordsEnv();
+const BAD_WORDS_MUTE_MS =
+  Math.min(Math.max(Number(process.env.bad_words_mute_minutes) || 10, 1), 1440) * 60 * 1000;
+console.log(
+  `[ChatFilter] loaded warn=${badWords.warn.length} block=${badWords.block.length} mute=${badWords.mute.length}, mute length ${BAD_WORDS_MUTE_MS / 60000} min`,
+);
+
+// remove invisible characters / compatibility forms people use to dodge filters
+function normalizeForFilter(s) {
+  return String(s).normalize("NFKC").replace(/[\u00AD\u200B-\u200F\u2060\uFEFF]/g, "");
+}
+
+function checkBadWords(text) {
+  const variants = [text, normalizeForFilter(text)];
+  for (const level of BAD_WORD_LEVELS) {
+    for (const entry of badWords[level]) {
+      if (variants.some((v) => entry.re.test(v))) return { level, pattern: entry.source };
+    }
+  }
+  return null;
+}
+
+// Mutes are remembered per playerId ("p:<id>") AND per ip sha ("i:<sha256(ip)>"), so a page
+// refresh (= new playerId) does not clear a mute. Memory only, expired entries are swept.
+// Note: everybody behind the same public IP (NAT, school, VPN) shares the "i:" mute.
+const chatMutes = new Map(); // key -> mute end (ms)
+function muteEnd(key) {
+  const until = chatMutes.get(key);
+  if (!until) return 0;
+  if (until <= Date.now()) {
+    chatMutes.delete(key);
+    return 0;
+  }
+  return until;
+}
+// returns { until, seconds } or null
+function getChatMute(playerId, ipHash) {
+  const until = Math.max(muteEnd(`p:${playerId}`), ipHash ? muteEnd(`i:${ipHash}`) : 0);
+  return until ? { until, seconds: Math.ceil((until - Date.now()) / 1000) } : null;
+}
+function setChatMute(playerId, ipHash, until) {
+  chatMutes.set(`p:${playerId}`, until);
+  if (ipHash) chatMutes.set(`i:${ipHash}`, until);
+}
+intervals.push(
+  setInterval(() => {
+    const now = Date.now();
+    for (const [id, until] of chatMutes) if (until <= now) chatMutes.delete(id);
+    for (const [id, until] of chatMuteNoticed) if (until <= now) chatMuteNoticed.delete(id);
+  }, 60 * 1000),
+);
+
+// The HTTP request comes from whoever typed the message, so when exactly ONE player of the
+// session has that ip sha, that player is the sender (no guessing needed). Otherwise (same ip
+// for both players, e.g. local testing) fall back to the player_id convention below.
+function resolveChatSender(session, targetPlayer, reqIpHash) {
+  const mine = session.players.filter((p) => p.ip_hash && p.ip_hash === reqIpHash);
+  if (mine.length === 1) return mine[0];
+  if (!CHAT_PLAYER_ID_IS_RECIPIENT) return targetPlayer;
+  return session.players.find((p) => p !== targetPlayer) || targetPlayer;
+}
+
+// Same tag structure as the patchnotes template (ping_news.txt), just without update-specific parts.
+function buildModerationTemplate({ title, text, color = "#FF6666" }) {
+  return [
+    "<small_text.text>",
+    "GWENT / MODERATION",
+    "</small_text.text>",
+    "",
+    "<images.banner>",
+    "img/web/bar_red.png",
+    "</images.banner>",
+    "",
+    "<box.lines_outline_hex>",
+    color,
+    "</box.lines_outline_hex>",
+    "",
+    "<box.title>",
+    title,
+    "</box.title>",
+    "",
+    "<box.text>",
+    text,
+    "</box.text>",
+    "",
+    "<button.name>",
+    "OK",
+    "</button.name>",
+    "",
+    "<restart>",
+    "false",
+    "</restart>",
+  ].join("\n");
+}
+
+function formatMuteLength(seconds) {
+  const m = Math.ceil(seconds / 60);
+  return m <= 1 ? "1 minute" : `${m} minutes`;
+}
+
+// Stream entry look (fields read by patchnotes.js handleStreamMessage):
+//   icon      -> img/patchnotes/<id>.svg (falls back to the "news" icon) or "custom!<url>"
+//   advenced  -> optional big picture row, same shape as in index.json, e.g.
+//                { bigpicture: "img/patchnotes/bigpicture/_mod.png", own_size: true,
+//                  size: { width_px: 360, height_px: 50 }, color_loading: { box_outlines: "#FF6666" },
+//                  color_post: { countdown: "#A1A1A1" }, ifcountown__cords: "2 left, 4 bottom" }
+// "news" is not a shipped icon file; "bell" is always there (the bell button uses it).
+// Override with env bad_words_icon=<icon id> or bad_words_icon=custom!<image url>.
+const MOD_STREAM_ICON = process.env.bad_words_icon || "bell";
+const MOD_STREAM_ADVENCED = null;
+const MOD_BLOCK_NOTICE_MS = 60 * 1000; // a block notice stays in the inbox this long (no countdown)
+
+// playerId -> mute end the player was already shown the popup for. A player who refreshed
+// (new playerId) but is still muted by IP has not seen it yet, see the mute check below.
+const chatMuteNoticed = new Map();
+
+// Stream popup for block / mute. `until` = mute end (mute only).
+function pushModerationStream(offender, level, until) {
+  try {
+    const title = level === "mute" ? "You have been muted" : "Message blocked";
+    // mute: the notice lives exactly as long as the mute and shows a live countdown
+    // (entry countdown + a countdown token inside the text). block: short notice, no countdown.
+    const endIso = new Date(until || Date.now() + MOD_BLOCK_NOTICE_MS).toISOString();
+    const text =
+      level === "mute"
+        ? `Your message contained language that is not allowed, so you are **muted from chat for ${formatMuteLength(Math.ceil((until - Date.now()) / 1000))}**.\n<fat1>\nYou can chat again in: !countdown_mm_ss_letzeros:true_"now":${endIso}!\n<fat1>\nPlease keep the chat civilized.`
+        : "Your message was **not sent** because it contains language that is not allowed.\n<fat1>\nPlease keep the chat civilized.";
+    pushStreamMessage(offender.playerId, {
+      type: "moderation",
+      action: level,
+      reason: "bad_word",
+      title,
+      icon: MOD_STREAM_ICON,
+      display: "modal",
+      autodisplay: true, // pops up right away
+      showCountdown: level === "mute",
+      ...(MOD_STREAM_ADVENCED ? { advenced: MOD_STREAM_ADVENCED } : {}),
+      content: buildModerationTemplate({ title, text }),
+      until: endIso,
+      expire: endIso,
+    });
+    if (level === "mute") chatMuteNoticed.set(String(offender.playerId), until);
+  } catch (e) {
+    console.error("[ChatFilter] stream event failed", e);
+  }
+}
+
+// Applies warn / block / mute to the sender. The caller must not send the chat message.
+function moderateChat(offender, sessionId, verdict, ipHash) {
+  const { level, pattern } = verdict;
+  let until = 0;
+  let seconds = 0;
+  if (level === "mute") {
+    seconds = Math.round(BAD_WORDS_MUTE_MS / 1000);
+    until = Date.now() + BAD_WORDS_MUTE_MS;
+    setChatMute(offender.playerId, ipHash || offender.ip_hash, until);
+  }
+
+  // This text goes back in the HTTP 403 body only. The offender gets NO socket notice for it,
+  // otherwise the chat shows every message twice (socket handler + HTTP handler).
+  const noticeText =
+    level === "mute"
+      ? `Your message was not sent and you are muted for ${formatMuteLength(seconds)}: it contains language that is not allowed.`
+      : level === "block"
+        ? "Your message was blocked: it contains language that is not allowed."
+        : "Warning: your message contains language that is not allowed. It was sent this time, please keep the chat civilized.";
+
+  // When somebody gets muted the other player(s) in the session are told over the socket.
+  if (level === "mute") {
+    const session = sessions[sessionId];
+    for (const p of session?.players || []) {
+      if (p === offender) continue;
+      try {
+        comp_and_send(p, {
+          type: "moderation",
+          action: "opponent_muted",
+          reason: "opponent_muted",
+          message: `Your opponent was muted from chat for ${formatMuteLength(seconds)}.`,
+          session_id: sessionId,
+          player_id: p.playerId,
+          until,
+          seconds,
+        });
+      } catch (e) {
+        console.error("[ChatFilter] opponent notice failed", e);
+      }
+    }
+  }
+
+  if (level !== "warn") pushModerationStream(offender, level, until);
+
+  console.log(`[ChatFilter] ${level} player=${offender.playerId} pattern=${pattern}`);
+  return { level, seconds, until, message: noticeText };
+}
+
 router.post("/api/message", (req, res) => {
   const { session_id, player_id, message, type } = req.body;
 
@@ -1940,6 +2219,25 @@ router.post("/api/message", (req, res) => {
 
   lastMessageTime[key] = now;
 
+  // ---- MUTE CHECK ----
+  const reqIpHash = sha256(getClientIp(req));
+  const offender = resolveChatSender(session, targetPlayer, reqIpHash);
+  const mute = getChatMute(offender.playerId, reqIpHash);
+  if (mute) {
+    if (chatMuteNoticed.get(String(offender.playerId)) !== mute.until) {
+      pushModerationStream(offender, "mute", mute.until);
+    }
+    return res.status(403).json({
+      ok: false,
+      moderated: true,
+      error: "muted",
+      action: "mute",
+      message: `You are muted for another ${formatMuteLength(mute.seconds)}.`,
+      secondsLeft: mute.seconds,
+      until: mute.until,
+    });
+  }
+
   // Trim whitespace
   let cleanMessage = message.trim();
 
@@ -1970,6 +2268,25 @@ router.post("/api/message", (req, res) => {
 
   cleanMessage = cleanMessage.replace(suspiciousPattern, "");
 
+  // ---- WORD FILTER (env bad_words) ----
+  const verdict = checkBadWords(cleanMessage);
+  let warning = null;
+  if (verdict) {
+    const result = moderateChat(offender, session_id, verdict, reqIpHash);
+    if (result.level === "warn") {
+      // warn: the message still goes out, the warning travels back in the 200 reply
+      warning = result.message;
+    } else return res.status(403).json({
+      ok: false,
+      moderated: true,
+      error: "messageModerated",
+      action: result.level,
+      message: result.message,
+      secondsLeft: result.seconds || null,
+      until: result.until || null,
+    });
+  }
+
   const payload = {
     type: "chat",
     message: cleanMessage,
@@ -1987,6 +2304,7 @@ router.post("/api/message", (req, res) => {
     return res.json({
       ok: true,
       sent: payload_out,
+      ...(warning ? { moderated: true, action: "warn", warning } : {}),
     });
   } catch (e) {
     console.error(e);
@@ -2047,6 +2365,13 @@ router.post("/api/github", async (req, res) => {
     });
 
     console.log("[PUSH] saved:", payload.after, "files:", files.length);
+
+    // New commit -> block NEW lobbies until the deployment reports back (or 3 min pass).
+    // Skipped for branch deletions, empty pushes and known-issue-only pushes
+    // (those never restart clients, so there is nothing to protect).
+    if (!payload.deleted && payload.commits.length > 0 && !isSilentKnownIssueUpdate(files)) {
+      lockLobbiesForUpdate(payload.after);
+    }
     return res.sendStatus(200);
   }
 
@@ -2054,21 +2379,20 @@ router.post("/api/github", async (req, res) => {
   const depState = payload.deployment_status?.state;
   if (depState === "waiting") {
     // deployment is waiting for a reviewer to approve it -> block NEW lobbies
-    if (!updateReviewPendingSince) console.log("[UPDATE] review pending -> new lobbies blocked");
-    updateReviewPendingSince = Date.now();
+    // (keeps the timer of the push that already locked; only starts one if none is running)
+    if (!isUpdateReviewPending()) lockLobbiesForUpdate(payload.deployment?.sha);
     return res.sendStatus(200);
   }
   if (["failure", "error", "inactive"].includes(depState)) {
     // rejected / failed / superseded -> nothing will be deployed, unlock
-    if (updateReviewPendingSince) console.log(`[UPDATE] deployment ${depState} -> new lobbies allowed again`);
-    updateReviewPendingSince = 0;
+    unlockLobbiesForUpdate(`deployment ${depState}`);
     return res.sendStatus(200);
   }
   if (depState !== "success") {
     return res.sendStatus(200);
   }
   // approved and deployed: release the lock before the restart notices go out
-  updateReviewPendingSince = 0;
+  unlockLobbiesForUpdate("deployment success");
 
   const deployment = payload.deployment;
   const sha = deployment?.sha;
@@ -2381,6 +2705,7 @@ const setupConnection = async (ws, req) => {
     (_, a, b, c, d) => `${a}.###.###.###`,
   );
   ws.ip_censor = ip_censor; // [FIX] used by handleMessage (no more closure variable)
+  ws.ip_hash = ip2; // sha256 of the ip: used to match / remember chat mutes (the raw ip is never stored)
   console.log(`-# Ip connected: ${ip_censor} hash ${ip2}`);
   players.push(ws);
 
@@ -2767,6 +3092,27 @@ function handleMessage(ws, data) {
         }
       }
     }
+if (data.type === "headlesschicken__softlock") {
+  const session = ws.sessionId && sessions[ws.sessionId];
+  if (!isMatchSession(session)) return;
+
+  const now = Date.now();
+  if (session.softlockAt && now - session.softlockAt < 10000) return;
+  session.softlockAt = now;
+
+  console.log(
+    `[SOFTLOCK] reported by ${ws.playerId} in session ${ws.sessionId}, sending stalemate restart`,
+  );
+  for (const player of session.players) {
+    comp_and_send(player, {
+      type: "update_stalemate_restart",
+      hc: true,
+      reason: "softlock",
+      result: "stalemate",
+    });
+  }
+  return;
+}
 
 if (data.type === "matchResult" && dcapi) {
   try {
@@ -2877,6 +3223,7 @@ sock.init({
   },
   onResume: (newWs, oldWs) => {
     newWs.ip_censor = oldWs.ip_censor;
+    newWs.ip_hash = oldWs.ip_hash;
     // everything that stored the old ws object must now point at the new one
     playerSockets[newWs.playerId] = newWs;
     players = players.map((p) => (p === oldWs ? newWs : p));

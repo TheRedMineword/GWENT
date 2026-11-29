@@ -1410,6 +1410,99 @@ let LEADER_HINT_CONFIG = {
   use: true,
 };
 
+let CAROUSEL_ANIM_CONFIG = {
+  use: true,
+  respectReducedMotion: true,
+  zIndex: 10000,
+  debug: false,
+  arrows: {
+    use: true,
+    farDouble: true,
+    color: "rgba(255, 205, 105, 0.95)",
+    glowColor: "rgba(255, 205, 105, 0.75)",
+    sizeRatio: 0.3,
+    minSizePx: 22,
+    maxSizePx: 56,
+    nudgePx: 8,
+    pulseSeconds: 1.2,
+    pulseOpacityMin: 0.3,
+    mode: "interval",
+    initialDelayMs: 700,
+    visibleMs: 3500,
+    hiddenMs: 6000,
+    opacity: 0.5,
+    stopAfterShifts: 3,
+  },
+
+  centerHint: {
+    use: true,
+    glow: true,
+    glowColor: "rgba(255, 205, 105, 0.7)",
+    pulseSeconds: 1.8,
+    showText: true,
+    position: { x: "50vw", y: "90.9%", align: "center" },
+    fontSizePx: 15,
+    color: "#f3e2b8",
+    background: "rgba(0, 0, 0, 0.55)",
+    borderColor: "rgba(255, 205, 105, 0.35)",
+
+    mode: "interval",
+    initialDelayMs: 1200,
+    visibleMs: 3500,
+    hiddenMs: 9000,
+    opacity: 1,
+  },
+
+  cancelHint: {
+    use: true,
+    fontSizePx: 15,
+    position: { x: "50vw", y: "95%", align: "center" },
+    bottomVh: 9,
+    color: "#f3e2b8",
+    background: "rgba(0, 0, 0, 0.55)",
+    borderColor: "rgba(255, 205, 105, 0.35)",
+
+    mode: "interval",
+    initialDelayMs: 4000,
+    visibleMs: 3500,
+    hiddenMs: 12000,
+    opacity: 1,
+  },
+
+  pick: {
+    use: false,
+    style: "fallBehind", // "fallBehind" | "flyUp" | "shrink"
+    durationMs: 520,
+    easing: "cubic-bezier(0.4, 0, 0.6, 1)",
+  },
+};
+
+let CARD_FLIP_CONFIG = {
+  use: true,
+  respectReducedMotion: true,
+  debug: false,
+  guardMs: 300,
+  animGapMs: 120,
+  draw: {
+    use: true,
+    flipDelayMs: 120,
+    flipMs: 380,
+    waitForArrivalMs: 1000,
+  },
+  opponentPlay: {
+    use: true,
+    flipDelayMs: 120,
+    flipMs: 380,
+    waitForArrivalMs: 1000,
+  },
+  spawn: {
+    use: true,
+    flipDelayMs: 150,
+    flipMs: 380,
+    waitForArrivalMs: 1000,
+  },
+};
+
 let coin_cnfg = {
   debug: true,
 
@@ -1465,6 +1558,7 @@ let ThisDef = {
     uselegacyendscreen: deepClone(uselegacyendscreen),
     game_draw_force_rematch: deepClone(game_draw_force_rematch),
     returntocustomizationatmatchend: deepClone(returntocustomizationatmatchend),
+    CARD_FLIP_CONFIG: deepClone(CARD_FLIP_CONFIG),
     allowdiscordintegration: deepClone(allowdiscordintegration),
     showbankms: deepClone(showbankms),
 
@@ -1562,6 +1656,7 @@ let ThisDef = {
     viper_potions_defs: deepClone(viper_potions_defs),
     patchnotesdebug_slowerload: deepClone(patchnotesdebug_slowerload),
     LEADER_HINT_CONFIG: deepClone(LEADER_HINT_CONFIG),
+    CAROUSEL_ANIM_CONFIG: deepClone(CAROUSEL_ANIM_CONFIG),
     coin_cnfg: deepClone(coin_cnfg),
   },
 };

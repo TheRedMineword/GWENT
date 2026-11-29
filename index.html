@@ -57,6 +57,7 @@ With new cards and factions!" />
   }
 </style>
 <script>
+	const GWENTURlMOTD = "https://theredmineword.github.io/GWENT/motd.json";
 	const domain = "https://drmineword-gwent.onrender.com/";
 	const domain_raw = "drmineword-gwent.onrender.com";
 	const REPORT_INIT_URL = `${domain}api/bug-report/init`;
@@ -117,7 +118,18 @@ With new cards and factions!" />
     <div id="chat-log"></div>
 
     <div id="chat-controls" class="allow-click">
-        <input id="chat-input" maxlength="120" placeholder="Message...">
+        <input
+  id="chat-input"
+  maxlength="120"
+  placeholder="Message..."
+  autocomplete="off"
+  autocorrect="off"
+  autocapitalize="off"
+  spellcheck="false"
+  data-lpignore="true"
+  data-1p-ignore
+  data-form-type="other"
+>
         <button id="chat-send">Send</button>
     </div>
 </div>
@@ -431,9 +443,25 @@ function deepClone(value) {
 </script>
 <script type="text/javascript" src="javascript/clock.js"></script>
 <script>
+(function () {
+	var h = location.hostname;
+	var dev = (h === "localhost" || h === "127.0.0.1" || h === "[::1]") &&
+		(location.port === "8080" || location.port === "8081");
+	var local = "javascript/motd.js";
+	var remote = "https://theredmineword.github.io/GWENT/javascript/motd.js?v=" + Math.floor(Date.now() / 600000);
+	function add(src, onerr) {
+		var s = document.createElement("script");
+		s.src = src;
+		if (onerr) s.onerror = onerr;
+		document.body.appendChild(s);
+	}
+	if (dev) add(local);
+	else add(remote, function () { add(local); }); // GitHub unreachable -> local copy
+})();
+</script>
+<script>
 	check_if_redirect();
 </script>
 </body>
 
 </html>
-

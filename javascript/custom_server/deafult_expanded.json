@@ -4,6 +4,31 @@
     "uselegacyendscreen": false,
     "game_draw_force_rematch": true,
     "returntocustomizationatmatchend": false,
+    "CARD_FLIP_CONFIG": {
+      "use": true,
+      "respectReducedMotion": true,
+      "debug": false,
+      "guardMs": 300,
+      "animGapMs": 120,
+      "draw": {
+        "use": true,
+        "flipDelayMs": 120,
+        "flipMs": 380,
+        "waitForArrivalMs": 1000
+      },
+      "opponentPlay": {
+        "use": true,
+        "flipDelayMs": 120,
+        "flipMs": 380,
+        "waitForArrivalMs": 1000
+      },
+      "spawn": {
+        "use": true,
+        "flipDelayMs": 150,
+        "flipMs": 380,
+        "waitForArrivalMs": 1000
+      }
+    },
     "allowdiscordintegration": true,
     "showbankms": 9000,
     "fullscreenConfig": {
@@ -1047,6 +1072,75 @@
       "checkInterval": 800,
       "debug": false,
       "use": true
+    },
+    "CAROUSEL_ANIM_CONFIG": {
+      "use": true,
+      "respectReducedMotion": true,
+      "zIndex": 10000,
+      "debug": false,
+      "arrows": {
+        "use": true,
+        "farDouble": true,
+        "color": "rgba(255, 205, 105, 0.95)",
+        "glowColor": "rgba(255, 205, 105, 0.75)",
+        "sizeRatio": 0.3,
+        "minSizePx": 22,
+        "maxSizePx": 56,
+        "nudgePx": 8,
+        "pulseSeconds": 1.2,
+        "pulseOpacityMin": 0.3,
+        "mode": "interval",
+        "initialDelayMs": 700,
+        "visibleMs": 3500,
+        "hiddenMs": 6000,
+        "opacity": 0.5,
+        "stopAfterShifts": 3
+      },
+      "centerHint": {
+        "use": true,
+        "glow": true,
+        "glowColor": "rgba(255, 205, 105, 0.7)",
+        "pulseSeconds": 1.8,
+        "showText": true,
+        "position": {
+          "x": "50vw",
+          "y": "90.9%",
+          "align": "center"
+        },
+        "fontSizePx": 15,
+        "color": "#f3e2b8",
+        "background": "rgba(0, 0, 0, 0.55)",
+        "borderColor": "rgba(255, 205, 105, 0.35)",
+        "mode": "interval",
+        "initialDelayMs": 1200,
+        "visibleMs": 3500,
+        "hiddenMs": 9000,
+        "opacity": 1
+      },
+      "cancelHint": {
+        "use": true,
+        "fontSizePx": 15,
+        "position": {
+          "x": "50vw",
+          "y": "95%",
+          "align": "center"
+        },
+        "bottomVh": 9,
+        "color": "#f3e2b8",
+        "background": "rgba(0, 0, 0, 0.55)",
+        "borderColor": "rgba(255, 205, 105, 0.35)",
+        "mode": "interval",
+        "initialDelayMs": 4000,
+        "visibleMs": 3500,
+        "hiddenMs": 12000,
+        "opacity": 1
+      },
+      "pick": {
+        "use": false,
+        "style": "fallBehind",
+        "durationMs": 520,
+        "easing": "cubic-bezier(0.4, 0, 0.6, 1)"
+      }
     },
     "coin_cnfg": {
       "debug": true,
@@ -2327,8 +2421,10 @@
             "topic": "STEALMATE",
             "reasons": {
               "fall": "Server Message: \"%s\", Match Cancelled",
-              "server_update": "Match Cancelled; Game was updated and clients are about to restart"
-            }
+              "server_update": "Match Cancelled; Game was updated and clients are about to restart",
+              "softlock": "Headless Chicken Trigger cancelled the game!\n H.C.T. dedected possible softlock after crash in one of the players!\n\nThe game had to be cancelled in response to a client request."
+            },
+            "returncoin": "Returning to customization in"
           },
           "nolobbies": {
             "reason": "Creating lobbies is temporarily disabled.\nReason: \"%s\"",
@@ -2338,6 +2434,10 @@
             "reason": "Authentication failed. Please reload the page. \nServer message: \"%s\"\n\nIf this is a mistake, please report it as a bug!",
             "reasonless": "Authentication failed. Please reload the page.\n\nIf it keeps happening, please report it as a bug!"
           }
+        },
+        "randomhintvalueleftsomehwereinthiscode__ui_something_something_clickanywhere": {
+          "cancel": "Click anywhere in empty space to cancel",
+          "pick": "Click the middle card to select it"
         }
       },
       "pl": {
@@ -3625,8 +3725,10 @@
             "topic": "SYTUCJA PATOWA",
             "reasons": {
               "fall": "Wiadomość serwera: \"%s\", Gra Anulowana",
-              "server_update": "Gra Anulowana; Gra została zaktualizowana i wszystkie klienty zostaną zmuszone do restartu"
-            }
+              "server_update": "Gra Anulowana; Gra została zaktualizowana i wszystkie klienty zostaną zmuszone do restartu",
+              "softlock": "Detektor Bezgłowego Kurczaka anulował grę!\n D.B.K. wykrył możliwy softlock w jednym z graczy po crashu!\n\nGra musiała zostać anulowana jako odpowiedź na prośbę klienta."
+            },
+            "returncoin": "Powrót do personalizacji za"
           },
           "nolobbies": {
             "reason": "Tworzenie pokojów jest tymczasowo niedostępne\nPowód: \"%s\"",
@@ -3636,6 +3738,10 @@
             "reason": "Autoryzacja niedudana! Spróbuj odświeżyć stronę.\nWiadomość serwera: \"%s\"\n\nJeśli to jest błąd zgłoś to!",
             "reasonless": "Autoryzacja niedudana! Spróbuj odświeżyć stronę.\n\nJeśli to się powtarza, zgłoś to jako błąd!"
           }
+        },
+        "randomhintvalueleftsomehwereinthiscode__ui_something_something_clickanywhere": {
+          "cancel": "Kliknij w dowolnym pustym miejscu, aby anulować",
+          "pick": "Kliknij środkową kartę, aby ją wybrać"
         }
       },
       "de": {
@@ -8648,7 +8754,7 @@
         "description": ""
       }
     },
-    "audio_yt_vid_soundtrack": "2Isa4ugEbZI",
+    "audio_yt_vid_soundtrack": "M0sflDPa9zY",
     "audio_yt_vid_soundtrack_volume": 90,
     "tavern_yt_vid": "8o-JI8VRyKo",
     "tavern_yt_volume": 90

@@ -18,6 +18,13 @@ const NULL_PASSED_RE =
 // Ignore any error whose stack passes through these gwent.js functions
 const IGNORED_FRAME_FNS = ["endTurn", "endRound", "startTurn", "startRound"];
 
+// Any "null/undefined .passed" error (read or write). Uses PASSED_ERROR_RE if
+// another script already defines it, otherwise this built-in version.
+const PASSED_RE =
+  typeof PASSED_ERROR_RE !== "undefined"
+    ? PASSED_ERROR_RE
+    : /Cannot (?:read|set) propert(?:y|ies) of (?:null|undefined) \((?:reading|setting) 'passed'\)|can't access property "passed",? [^\n]*? is (?:null|undefined)|(?:null|undefined) is not an object \(evaluating '[^']*\.passed'\)/;
+
 const IGNORED_ERRORS = [
   {
     type: "Promise",
@@ -31,14 +38,21 @@ const IGNORED_ERRORS = [
   },
   { message: frameRe("enableLeader", "gwent.js") },
   { message: frameRe("reset", "gwent.js") },
-  { type: "Promise", message: PASSED_ERROR_RE },
-  { message: PASSED_ERROR_RE },
+  { type: "Promise", message: PASSED_RE },
+  { message: PASSED_RE },
 
   // New: ignore by stack frame alone (Promise rejections and normal errors)
   ...IGNORED_FRAME_FNS.flatMap((fn) => [
     { type: "Promise", message: frameRe(fn, "gwent.js") },
     { message: frameRe(fn, "gwent.js") },
   ]),
+];
+
+// Ignored errors that can leave the game stuck (turn/round flow, ".passed").
+// They stay hidden from the player, but they arm the soft lock detector.
+const SOFTLOCK_SUSPECT_RES = [
+  PASSED_RE,
+  ...IGNORED_FRAME_FNS.map((fn) => frameRe(fn, "gwent.js")),
 ];
 
 let error_strings = {
@@ -126,6 +140,151 @@ const ERRORS_KEY = "game_errors";
           ? r.message.test(message)
           : message.includes(r.message)),
     );
+
+  // ---- soft lock detection --------------------------------------------------
+  // Soft lock = socket is alive, no error window, but the game stopped moving
+  // (a swallowed error in startTurn/endTurn/..., or in the socket handler).
+  // When detected it calls   gamesoftlock()   (defined elsewhere, once per match).
+  //   1. suspect(): something suspicious was swallowed. Fire if the game then
+  //      stays quiet: my turn + board locked, or no game traffic at all.
+  //   2. passive: my turn, board locked and no traffic for a long time.
+  // "Traffic" = game messages in/out, reported by socket_client.js.
+  const SoftLock = {
+    cfg: {
+      pollMs: 1000,
+      suspectTtlMs: 90000, // how long a suspicion stays armed
+      suspectQuietMs: 30000, // suspected + no traffic this long -> fire
+      suspectLockedMs: 5000, // suspected + my turn locked this long -> fire
+      passiveMs: 25000, // no suspicion needed: my turn locked this long -> fire
+      isBusy: null, // optional () => true while a popup/choice is open (no fire)
+      inGame: () => typeof gameInProgress !== "undefined" && !!gameInProgress,
+    },
+    lastActivity: Date.now(),
+    suspectedAt: 0,
+    reason: "",
+    lockedSince: 0,
+    fired: false,
+    timer: null,
+
+    activity() {
+      this.lastActivity = Date.now();
+    },
+
+    suspect(reason, err) {
+      if (this.fired) return;
+      this.suspectedAt = Date.now();
+      this.reason = String(reason || "unknown");
+      try {
+        pushLog("warn", [
+          "[SoftLock] suspect:",
+          this.reason,
+          err ? safeStr(err).split("\n")[0] : "",
+        ]);
+      } catch (_) {}
+    },
+
+    reset() {
+      this.fired = false;
+      this.suspectedAt = 0;
+      this.lockedSince = 0;
+      this.lastActivity = Date.now();
+    },
+
+    // my turn, but the board is locked and nothing is animating
+    myTurnLocked() {
+      try {
+        if (typeof game === "undefined" || typeof player_me === "undefined")
+          return false;
+        if (!game || game.currPlayer !== player_me) return false;
+        const main = document.getElementsByTagName("main")[0];
+        if (!main || !main.classList.contains("noclick")) return false;
+        if (
+          typeof ui_display_times !== "undefined" &&
+          ui_display_times &&
+          (ui_display_times.is_busy ||
+            (ui_display_times.queue && ui_display_times.queue.length))
+        )
+          return false;
+        if (typeof this.cfg.isBusy === "function" && this.cfg.isBusy())
+          return false;
+        return true;
+      } catch (_) {
+        return false;
+      }
+    },
+
+    tick() {
+      const c = this.cfg;
+      const now = Date.now();
+      let inGame = false;
+      try {
+        inGame = !!c.inGame();
+      } catch (_) {}
+
+      // not in a match: nothing to watch, and re-arm for the next match
+      if (!inGame) {
+        this.fired = false;
+        this.suspectedAt = 0;
+        this.lockedSince = 0;
+        this.lastActivity = now;
+        return;
+      }
+      if (this.fired) return;
+
+      // tab in background or connection being restored: not a soft lock
+      const offline =
+        typeof socket !== "undefined" && socket && socket.readyState !== 1;
+      if (document.hidden || offline) {
+        this.lockedSince = 0;
+        this.lastActivity = now;
+        return;
+      }
+
+      if (this.myTurnLocked()) this.lockedSince = this.lockedSince || now;
+      else this.lockedSince = 0;
+
+      const quiet = now - this.lastActivity;
+      const lockedFor = this.lockedSince ? now - this.lockedSince : 0;
+      const suspected =
+        this.suspectedAt && now - this.suspectedAt < c.suspectTtlMs;
+
+      if (
+        suspected &&
+        (quiet >= c.suspectQuietMs ||
+          (lockedFor >= c.suspectLockedMs && quiet >= c.suspectLockedMs))
+      )
+        return this.fire(this.reason);
+
+      if (lockedFor >= c.passiveMs && quiet >= c.passiveMs)
+        return this.fire("my turn, board locked, no traffic");
+    },
+
+    fire(reason) {
+      this.fired = true;
+      this.suspectedAt = 0;
+      console.error("[SoftLock] game looks soft locked:", reason);
+      try {
+        if (typeof gamesoftlock === "function") {
+          Promise.resolve(gamesoftlock()).catch((e) =>
+            orig.error("[SoftLock] gamesoftlock failed", e),
+          );
+        } else {
+          orig.error("[SoftLock] gamesoftlock() is not defined");
+        }
+      } catch (e) {
+        orig.error("[SoftLock] gamesoftlock failed", e);
+      }
+    },
+
+    start() {
+      if (this.timer) return;
+      this.timer = setInterval(() => {
+        try {
+          this.tick();
+        } catch (_) {}
+      }, this.cfg.pollMs);
+    },
+  };
 
   // ---- console log saver ([log] [warn] [error]) ---------------------------
   // sessionStorage, wiped on every start so it can never grow forever
@@ -219,6 +378,8 @@ const ERRORS_KEY = "game_errors";
           message.split("\n")[0],
         );
         pushLog("warn", ["[ignored]", type, message.split("\n")[0]]);
+        if (SOFTLOCK_SUSPECT_RES.some((re) => re.test(message)))
+          SoftLock.suspect("ignored error: " + message.split("\n")[0]);
         return;
       }
 
@@ -346,6 +507,12 @@ const ERRORS_KEY = "game_errors";
       loc.column || reason?.columnNumber || 0,
     );
   });
+
+  ErrorCatcher.softLock = SoftLock;
+  // for code that swallows errors itself (e.g. handlePlayerError):
+  //   ErrorCatcher.suspectSoftLock("Player.endTurn", e)
+  ErrorCatcher.suspectSoftLock = (reason, err) => SoftLock.suspect(reason, err);
+  SoftLock.start();
 
   window.ErrorCatcher = ErrorCatcher;
   // short global alias:  fatal(e, "MESSAGE")
@@ -652,4 +819,15 @@ function showopponenterrored() {
     "alert",
     getTranslation("ui_error_strings.xx.tits"),
   );
+}
+
+async function gamesoftlock() {
+  try {
+    comp_and_send(
+      socket,
+      JSON.stringify({
+        type: "headlesschicken__softlock",
+      }),
+    );
+  } catch (e) {}
 }

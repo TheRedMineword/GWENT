@@ -1463,8 +1463,10 @@ ui_error_strings: {
     topic: "SYTUCJA PATOWA",
     reasons: {
       fall: "Wiadomość serwera: \"%s\", Gra Anulowana",
-      server_update: "Gra Anulowana; Gra została zaktualizowana i wszystkie klienty zostaną zmuszone do restartu"
-    }
+      server_update: "Gra Anulowana; Gra została zaktualizowana i wszystkie klienty zostaną zmuszone do restartu",
+      softlock: "Detektor Bezgłowego Kurczaka anulował grę!\n D.B.K. wykrył możliwy softlock w jednym z graczy po crashu!\n\nGra musiała zostać anulowana jako odpowiedź na prośbę klienta."
+    },
+    returncoin: "Powrót do personalizacji za"
   },
   nolobbies: {
     reason: "Tworzenie pokojów jest tymczasowo niedostępne\nPowód: \"%s\"",
@@ -1474,5 +1476,9 @@ ui_error_strings: {
     reason: "Autoryzacja niedudana! Spróbuj odświeżyć stronę.\nWiadomość serwera: \"%s\"\n\nJeśli to jest błąd zgłoś to!",
     reasonless: "Autoryzacja niedudana! Spróbuj odświeżyć stronę.\n\nJeśli to się powtarza, zgłoś to jako błąd!"
   }
-}
+},
+randomhintvalueleftsomehwereinthiscode__ui_something_something_clickanywhere: {
+    cancel: "Kliknij w dowolnym pustym miejscu, aby anulować",
+    pick: "Kliknij środkową kartę, aby ją wybrać",
+  }
 };

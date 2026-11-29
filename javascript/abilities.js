@@ -181,7 +181,7 @@ var ability_dict = {
         return;
       }
       var Mutatant = new Card(targetData, card.holder);
-      await row.addCard(Mutatant);
+      await addCardWithSpawnFlip(row, Mutatant);
       try {
         Mutatant.animate("avenger_spawn_creature");
       } catch (e) {
@@ -723,7 +723,7 @@ var ability_dict = {
 
       let created = new Card(cardData, card.holder);
 
-      card.holder.hand.addCard(created);
+      await addCardWithSpawnFlip(card.holder.hand, created);
       created.animate(gryffinschool_conf.anim_hand);
       card.animate(gryffinschool_conf.anim);
     },
@@ -776,7 +776,7 @@ var ability_dict = {
 
       let created = new Card(cardData, card.holder);
 
-      card.holder.hand.addCard(created);
+      await addCardWithSpawnFlip(card.holder.hand, created);
       created.animate(viperSchool_conf.anim_hand);
       card.animate(viperSchool_conf.anim);
     },
@@ -945,7 +945,7 @@ var ability_dict = {
 
       let created = new Card(cardData, card.holder);
 
-      card.holder.hand.addCard(created);
+      await addCardWithSpawnFlip(card.holder.hand, created);
       created.animate(mtg_conf.anim_hand);
       card.animate(mtg_conf.anim);
     },
@@ -1056,7 +1056,7 @@ var ability_dict = {
 
       let created = new Card(cardData, card.holder);
 
-      card.holder.hand.addCard(created);
+      await addCardWithSpawnFlip(card.holder.hand, created);
       created.animate(mtg_conf.anim_hand);
       card.animate(mtg_conf.anim);
     },
@@ -2031,7 +2031,7 @@ var ability_dict = {
         const op_counter = document.getElementById("hand-count-op");
         if (op_counter) op_counter.innerHTML = player_op.hand.cards.length + 1;
 
-        card.holder.hand.addCard(newCard);
+        await addCardWithSpawnFlip(card.holder.hand, newCard);
 
         return;
       }
@@ -2196,7 +2196,7 @@ var ability_dict = {
         created.name || created.filename,
       );
 
-      card.holder.hand.addCard(created);
+      await addCardWithSpawnFlip(card.holder.hand, created);
 
       console.log("[EREDIN_DESTROYER] Ability finished.");
     },
@@ -2496,7 +2496,7 @@ var ability_dict = {
       // console.log("BEST ROW", bestRow, targetData, targetData.row);
       let spawned = new Card(targetData, card.holder);
 
-      bestRow.addCard(spawned);
+      await addCardWithSpawnFlip(bestRow, spawned);
       spawned.animate("reinforce");
     },
   },
@@ -2634,7 +2634,7 @@ var ability_dict = {
         created.name || created.filename,
       );
 
-      card.holder.hand.addCard(created);
+      await addCardWithSpawnFlip(card.holder.hand, created);
 
       await created.animate("reinforce");
 
@@ -2748,7 +2748,7 @@ var ability_dict = {
           (c) => c.filename === cz.filename,
         );
         var cc = new Card(cardData_c, player_me);
-        player_me.hand.addCard(cc);
+        await addCardWithSpawnFlip(player_me.hand, cc);
         cc.animate("reinforce");
       }
 
@@ -2845,8 +2845,7 @@ var ability_dict = {
       }
 
       // Draw it
-      card.holder.deck.removeCard(realCard);
-      card.holder.hand.addCard(realCard);
+      await board.toHand(realCard, card.holder.deck); // animated deck -> hand
 
       realCard.animate("reinforce");
 

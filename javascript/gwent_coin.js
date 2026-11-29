@@ -1604,7 +1604,7 @@ async function displayCoinNotice(
     onTick = null,
     onReturn = null,
     color = "#d8bc7d",
-    countdownText = "Returning to customization in",
+    countdownText = getTranslation("interface_specialevents.match.returncoin"),
   } = options || {};
 
   // replace a notice that is already open
@@ -1876,8 +1876,7 @@ async function displayCoinNotice(
         (async () => {
           try {
             if (typeof onReturn === "function") await onReturn();
-            else if (typeof returnToCustomization === "function")
-              await returnToCustomization();
+            else await game.returnToCustomization();
           } catch (e) {
             console.error("[CoinNotice] return to customization failed", e);
           }

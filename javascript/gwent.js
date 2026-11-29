@@ -837,23 +837,34 @@ socket.onmessage = async (event) => {
                 "interface_specialevents.match.reasons.server_update",
               );
               break;
+            case "softlock":
+              msg = getTranslation(
+                "interface_specialevents.match.reasons.softlock",
+              );
+              break;
+          }
+          var f = false;
+          if (data?.hc ?? false) {
+            f = 15;
           }
           displayCoinNotice(
             getTranslation("interface_specialevents.match.topic"),
             msg,
-            false,
+            f,
             { coinImage: "img/icons/notif_me_coin.png" },
           );
           await sleep(10 * 1000);
         } catch (e) {}
-        var overlay = document.createElement("div");
-        overlay.className = "briefing-overlay";
-        document.body.appendChild(overlay);
-        var a = data.content;
-        if (typeof a === "object") {
-          a = a.content;
+        if (!(data?.hc ?? false)) {
+          var overlay = document.createElement("div");
+          overlay.className = "briefing-overlay";
+          document.body.appendChild(overlay);
+          var a = data.content;
+          if (typeof a === "object") {
+            a = a.content;
+          }
+          renderBox(overlay, {}, parsePatchNotes(a));
         }
-        renderBox(overlay, {}, parsePatchNotes(a));
       }
       break;
     case "show_patchnotes":
@@ -2878,8 +2889,15 @@ class Deck extends CardContainer {
       drawnCard = this.removeCard(0);
       hand.addCard(drawnCard);
     } else {
-      drawnCard = this.cards[0];
-      await board.toHand(drawnCard, this);
+      drawnCard = CardFlipFx.cfg()
+        ? (this.cards.find((c) => !c._fxDrawing) ?? this.cards[0])
+        : this.cards[0];
+      if (drawnCard) drawnCard._fxDrawing = true;
+      try {
+        await board.toHand(drawnCard, this);
+      } finally {
+        if (drawnCard) drawnCard._fxDrawing = false;
+      }
     }
 
     if (drawnCard !== null) return drawnCard;
@@ -3786,8 +3804,12 @@ class Board {
     try {
       cartaNaLinha(dest.elem.id, card);
     } catch (err) {}
+    const spawnFlip = source ? null : CardFlipFx.plan(card, null, dest);
+    if (spawnFlip) spawnFlip.begin(card.elem);
     await translateTo(card, source ? source : null, dest);
-    await dest.addCard(source ? source.removeCard(card) : card);
+    const added = dest.addCard(source ? source.removeCard(card) : card);
+    if (spawnFlip) spawnFlip.finish(card.elem, dest);
+    await added;
   }
 
   // Sends and translates a card from the source to a row name associated with the passed player
@@ -3796,8 +3818,12 @@ class Board {
     try {
       cartaNaLinha(row.elem.id, card);
     } catch (err) {}
+    const spawnFlip = source ? null : CardFlipFx.plan(card, null, row);
+    if (spawnFlip) spawnFlip.begin(card.elem);
     await translateTo(card, source, row);
-    await row.addCard(card);
+    const added = row.addCard(card);
+    if (spawnFlip) spawnFlip.finish(card.elem, row);
+    await added;
   }
 
   // Returns the CardCard associated with the row name that the card would be sent to
@@ -5227,6 +5253,7 @@ class Card {
 
   // Animates an ability effect
   async animate(name, bFade = true, bExpand = true) {
+    await CardFlipFx.whenFlipDone(this.elem);
     var guia = {
       medic: "med",
       muster: "ally",
@@ -5302,6 +5329,7 @@ class Card {
   }
 
   async animate2(name, bFade = true) {
+    await CardFlipFx.whenFlipDone(this.elem);
     const guia = {
       medic: "med",
       muster: "ally",
@@ -6459,6 +6487,7 @@ class UI {
 
   // Called when the player selects a selectable card
   async selectCard(card) {
+    if (CardFlipFx.isBusy()) return;
     extraJSON = extraJSON;
     var handData = await serializeCards(player_me.hand.cards);
     console.log("HandData", handData);
@@ -6512,6 +6541,7 @@ class UI {
   // Called when the player selects a selectable CardContainer
   // LEO - aqui de fato coloca a carta na coluna.
   async selectRow(row, opponentCard = null) {
+    if (opponentCard === null && CardFlipFx.isBusy()) return;
     extraJSON = extraJSON;
     var handData = await serializeCards(player_me.hand.cards);
     console.log("HandData", handData);
@@ -6854,11 +6884,12 @@ class UI {
 
   // Displays a cancellable Carousel for all cards in a container
   async viewCardsInContainer(container, action) {
-    action = action
-      ? action
-      : function () {
-          return this.cancel();
-        };
+    if (!action) {
+      action = function () {
+        return this.cancel();
+      };
+      action.__viewOnly = true;
+    }
 
     await this.queueCarousel(container, 1, action, () => true, false, true);
     //comp_and_send(socket, JSON.stringify({ type: "containerClosed" })); // pointless now
@@ -7025,6 +7056,627 @@ class UI {
 // Displays up to 5 cards for the client to cycle through and select to perform an action
 // Clicking the middle card performs the action on that card "count" times
 // Clicking adejacent cards shifts the menu to focus on that card
+function carouselHintEscapeHtml(s) {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+function carouselHintText(key) {
+  let texts = {
+    cancel: "Click anywhere in empty space to cancel",
+    pick: "Click the middle card to select it",
+  };
+  try {
+    const tr = getTranslation(
+      "randomhintvalueleftsomehwereinthiscode__ui_something_something_clickanywhere",
+    );
+    if (tr && typeof tr === "object") texts = { ...texts, ...tr };
+  } catch (e) {}
+  return carouselHintEscapeHtml(texts[key] ?? "");
+}
+
+const CarouselFx = {
+  _s: null,
+
+  cfg() {
+    try {
+      if (typeof CAROUSEL_ANIM_CONFIG === "undefined") return null;
+      const c = CAROUSEL_ANIM_CONFIG;
+      if (!c || !c.use) return null;
+      if (
+        c.respectReducedMotion &&
+        window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      )
+        return null;
+      return c;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  _arrowSvg(dir, double, color) {
+    const tri = (tip, base) =>
+      `<polygon points="${base},3 ${tip},12 ${base},21"/>`;
+    let body;
+    if (dir < 0) body = double ? tri(3, 12) + tri(12, 21) : tri(7, 17);
+    else body = double ? tri(21, 12) + tri(12, 3) : tri(17, 7);
+    return `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="${color}">${body}</svg>`;
+  },
+
+  _fade(el, to, ms = 400) {
+    el.style.transition = `opacity ${ms}ms ease`;
+    el.style.opacity = String(to);
+  },
+
+  _cycle(s, el, cyc) {
+    const cycle = { el, stopped: false };
+    s.cycles.push(cycle);
+    el.style.opacity = "0";
+    const mode = cyc?.mode ?? "interval";
+    const later = (fn, ms) => s.timers.push(setTimeout(fn, ms));
+    const show = () => {
+      if (cycle.stopped) return;
+      this._fade(el, cyc?.opacity ?? 1);
+      if (mode === "always") return;
+      later(hide, cyc?.visibleMs ?? 3500);
+    };
+    const hide = () => {
+      if (cycle.stopped) return;
+      this._fade(el, 0);
+      later(show, cyc?.hiddenMs ?? 6000);
+    };
+    later(show, cyc?.initialDelayMs ?? 700);
+    return cycle;
+  },
+
+  attach(c) {
+    this.detach();
+    const cfg = this.cfg();
+    if (!cfg || !c || !c.previews) return;
+    try {
+      const s = (this._s = {
+        c,
+        cfg,
+        timers: [],
+        anims: [],
+        cycles: [],
+        arrows: [],
+        shifts: 0,
+        arrowCycle: null,
+        lastKey: null,
+        raf: 0,
+      });
+      const root = (s.root = document.createElement("div"));
+      Object.assign(root.style, {
+        position: "fixed",
+        inset: "0",
+        pointerEvents: "none",
+        zIndex: String(cfg.zIndex ?? 10000),
+      });
+      document.body.appendChild(root);
+
+      const A = cfg.arrows;
+      if (A?.use) {
+        const layer = (s.arrowLayer = document.createElement("div"));
+        root.appendChild(layer);
+        const color = A.color ?? "rgba(255, 205, 105, 0.95)";
+        for (const i of [0, 1, 3, 4]) {
+          const dir = i < 2 ? -1 : 1;
+          const double = (A.farDouble ?? true) && (i === 0 || i === 4);
+          const el = document.createElement("div");
+          Object.assign(el.style, {
+            position: "fixed",
+            display: "none",
+            filter: `drop-shadow(0 0 6px ${A.glowColor ?? "rgba(255,205,105,0.75)"})`,
+          });
+          el.innerHTML = this._arrowSvg(dir, double, color);
+          layer.appendChild(el);
+          if (el.animate) {
+            const nudge = (A.nudgePx ?? 8) * dir;
+            s.anims.push(
+              el.animate(
+                [
+                  {
+                    transform: "translateX(0)",
+                    opacity: A.pulseOpacityMin ?? 0.55,
+                  },
+                  { transform: `translateX(${nudge}px)`, opacity: 1 },
+                ],
+                {
+                  duration: (A.pulseSeconds ?? 1.2) * 1000,
+                  iterations: Infinity,
+                  direction: "alternate",
+                  easing: "ease-in-out",
+                },
+              ),
+            );
+          }
+          s.arrows.push({ i, el });
+        }
+        s.arrowCycle = this._cycle(s, layer, A);
+      }
+
+      const M = cfg.centerHint;
+      if (M?.use && !c.viewOnly) {
+        const layer = (s.centerLayer = document.createElement("div"));
+        root.appendChild(layer);
+        const glow = (s.glow = document.createElement("div"));
+        Object.assign(glow.style, {
+          position: "fixed",
+          borderRadius: "6px",
+          boxShadow: `0 0 0 0 ${M.glowColor ?? "rgba(255,205,105,0.7)"}`,
+        });
+        layer.appendChild(glow);
+        if (glow.animate && (M.glow ?? true)) {
+          const gc = M.glowColor ?? "rgba(255,205,105,0.7)";
+          s.anims.push(
+            glow.animate(
+              [
+                { boxShadow: `0 0 0 0 ${gc}` },
+                { boxShadow: `0 0 28px 8px ${gc}` },
+              ],
+              {
+                duration: (M.pulseSeconds ?? 1.8) * 1000,
+                iterations: Infinity,
+                direction: "alternate",
+                easing: "ease-in-out",
+              },
+            ),
+          );
+        }
+        if (M.showText ?? true) {
+          const t = (s.centerText = document.createElement("div"));
+          this._styleText(t, M);
+          t.innerHTML = carouselHintText("pick");
+          layer.appendChild(t);
+          if (M.position) {
+            this._applyFixed(t, M.position);
+            s.centerTextFixed = true;
+          }
+        }
+        this._cycle(s, layer, M);
+      }
+
+      const X = cfg.cancelHint;
+      if (X?.use && c.bExit) {
+        const t = (s.cancelEl = document.createElement("div"));
+        this._styleText(t, X);
+        this._applyFixed(
+          t,
+          X.position ?? { x: "50vw", y: `${100 - (X.bottomVh ?? 5)}vh` },
+        );
+        t.innerHTML = carouselHintText("cancel");
+        root.appendChild(t);
+        this._cycle(s, t, X);
+      }
+
+      this._track(s);
+    } catch (e) {
+      if (cfg.debug) console.warn("[CarouselFx] attach failed", e);
+      this.detach();
+    }
+  },
+
+  _applyFixed(el, pos) {
+    el.style.left = pos.x ?? "50vw";
+    el.style.top = pos.y ?? "80vh";
+    el.style.right = "auto";
+    el.style.bottom = "auto";
+    el.style.transform =
+      (pos.align ?? "center") === "center" ? "translate(-50%, -50%)" : "none";
+  },
+
+  _styleText(el, o) {
+    Object.assign(el.style, {
+      position: "fixed",
+      padding: "6px 14px",
+      borderRadius: "999px",
+      background: o.background ?? "rgba(0,0,0,0.55)",
+      color: o.color ?? "#f3e2b8",
+      border: `1px solid ${o.borderColor ?? "rgba(255,205,105,0.35)"}`,
+      fontSize: (o.fontSizePx ?? 15) + "px",
+      fontFamily: "inherit",
+      whiteSpace: "nowrap",
+      textAlign: "center",
+    });
+  },
+
+  refresh(c) {
+    const s = this._s;
+    if (s && s.c === c) s.lastKey = null;
+  },
+
+  _track(s) {
+    const tick = () => {
+      if (this._s !== s) return;
+      try {
+        this._place(s);
+      } catch (e) {}
+      s.raf = requestAnimationFrame(tick);
+    };
+    s.raf = requestAnimationFrame(tick);
+  },
+
+  _place(s) {
+    const c = s.c;
+    const rects = [];
+    let key = "";
+    for (let i = 0; i < 5; i++) {
+      const p = c.previews[i];
+      const hidden = !p || p.classList.contains("hide");
+      const r = p ? p.getBoundingClientRect() : null;
+      rects[i] = hidden || !r || r.width <= 0 ? null : r;
+      key += rects[i]
+        ? `${i}:${r.left.toFixed(1)},${r.top.toFixed(1)},${r.width.toFixed(1)},${r.height.toFixed(1)};`
+        : `${i}:-;`;
+    }
+    if (key === s.lastKey) return;
+    s.lastKey = key;
+
+    const A = s.cfg.arrows ?? {};
+    for (const { i, el } of s.arrows) {
+      const r = rects[i];
+      el.style.display = r ? "block" : "none";
+      if (!r) continue;
+      const size = Math.max(
+        A.minSizePx ?? 22,
+        Math.min(A.maxSizePx ?? 56, r.width * (A.sizeRatio ?? 0.3)),
+      );
+      el.style.width = el.style.height = size + "px";
+      el.style.left = r.left + r.width / 2 - size / 2 + "px";
+      el.style.top = r.top + r.height / 2 - size / 2 + "px";
+    }
+    const mid = rects[2];
+    if (mid) {
+      if (s.glow) {
+        Object.assign(s.glow.style, {
+          left: mid.left + "px",
+          top: mid.top + "px",
+          width: mid.width + "px",
+          height: mid.height + "px",
+        });
+      }
+      if (s.centerText && !s.centerTextFixed) {
+        Object.assign(s.centerText.style, {
+          left: mid.left + mid.width / 2 + "px",
+          top: mid.bottom + 10 + "px",
+          transform: "translateX(-50%)",
+        });
+      }
+    }
+  },
+
+  onShift(c) {
+    const s = this._s;
+    if (!s || s.c !== c) return;
+    s.shifts++;
+    const n = s.cfg.arrows?.stopAfterShifts ?? 0;
+    if (n > 0 && s.shifts >= n && s.arrowCycle) {
+      s.arrowCycle.stopped = true;
+      this._fade(s.arrowCycle.el, 0, 300);
+    }
+  },
+
+  pick(c) {
+    const cfg = this.cfg();
+    const P = cfg?.pick;
+    if (!P?.use || !c?.previews) return;
+    try {
+      const src = c.previews[2];
+      if (!src || src.classList.contains("hide")) return;
+      const r = src.getBoundingClientRect();
+      if (r.width <= 0) return;
+      const cs = getComputedStyle(src);
+      const ghost = document.createElement("div");
+      Object.assign(ghost.style, {
+        position: "fixed",
+        left: r.left + "px",
+        top: r.top + "px",
+        width: r.width + "px",
+        height: r.height + "px",
+        backgroundImage: cs.backgroundImage,
+        backgroundSize: cs.backgroundSize,
+        backgroundPosition: cs.backgroundPosition,
+        backgroundRepeat: cs.backgroundRepeat,
+        borderRadius: cs.borderRadius,
+        pointerEvents: "none",
+        zIndex: String((cfg.zIndex ?? 10000) + 1),
+        transformOrigin: "50% 60%",
+      });
+      document.body.appendChild(ghost);
+
+      const persp = "perspective(900px)";
+      const styles = {
+        fallBehind: [
+          {
+            transform: `${persp} translateY(0) scale(1) rotateX(0deg)`,
+            filter: "brightness(1)",
+            opacity: 1,
+            offset: 0,
+          },
+          {
+            transform: `${persp} translateY(-3%) scale(1.06) rotateX(0deg)`,
+            filter: "brightness(1.15)",
+            opacity: 1,
+            offset: 0.25,
+          },
+          {
+            transform: `${persp} translateY(10%) scale(0.45) rotateX(40deg)`,
+            filter: "brightness(0.35) blur(2px)",
+            opacity: 0,
+            offset: 1,
+          },
+        ],
+        flyUp: [
+          { transform: "translateY(0) scale(1)", opacity: 1 },
+          { transform: "translateY(-18%) scale(1.15)", opacity: 0 },
+        ],
+        shrink: [
+          { transform: "scale(1)", opacity: 1 },
+          { transform: "scale(0.2)", opacity: 0 },
+        ],
+      };
+      const frames = styles[P.style] ?? styles.fallBehind;
+      const done = () => ghost.remove();
+      const dur = P.durationMs ?? 520;
+      if (ghost.animate) {
+        const a = ghost.animate(frames, {
+          duration: dur,
+          easing: P.easing ?? "cubic-bezier(0.4, 0, 0.6, 1)",
+          fill: "forwards",
+        });
+        a.onfinish = done;
+        a.oncancel = done;
+      }
+      setTimeout(done, dur + 200);
+    } catch (e) {
+      if (cfg.debug) console.warn("[CarouselFx] pick failed", e);
+    }
+  },
+
+  detach(c) {
+    const s = this._s;
+    if (!s || (c && s.c !== c)) return;
+    this._s = null;
+    s.timers.forEach(clearTimeout);
+    s.anims.forEach((a) => {
+      try {
+        a.cancel();
+      } catch (e) {}
+    });
+    if (s.raf) cancelAnimationFrame(s.raf);
+    s.root?.remove();
+  },
+};
+
+const CardFlipFx = {
+  busy: 0,
+
+  isBusy() {
+    return this.busy > 0;
+  },
+
+  async whenFlipDone(elem) {
+    if (!elem || !elem._fxHeld || !elem._fxDone) return;
+    await elem._fxDone;
+    await sleep(this.cfg()?.animGapMs ?? 100);
+  },
+
+  _hold(elem) {
+    if (!elem || elem._fxHeld) return;
+    elem._fxHeld = true;
+    elem._fxDone = new Promise((resolve) => (elem._fxResolve = resolve));
+    this.busy++;
+    elem._fxHoldTimer = setTimeout(() => this._release(elem), 5000);
+  },
+
+  _release(elem) {
+    if (!elem || !elem._fxHeld) return;
+    elem._fxHeld = false;
+    clearTimeout(elem._fxHoldTimer);
+    if (elem._fxResolve) elem._fxResolve();
+    const guard = this.cfg()?.guardMs ?? 300;
+    setTimeout(() => {
+      this.busy = Math.max(0, this.busy - 1);
+    }, guard);
+  },
+
+  cfg() {
+    try {
+      if (typeof CARD_FLIP_CONFIG === "undefined") return null;
+      const c = CARD_FLIP_CONFIG;
+      if (!c || !c.use) return null;
+      if (!(window.CSS && CSS.supports && CSS.supports("rotate", "y 10deg")))
+        return null;
+      if (
+        c.respectReducedMotion &&
+        window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      )
+        return null;
+      return c;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  _backImage(card) {
+    try {
+      const d = card.holder?.deck;
+      const bg = d?.elem?.querySelector?.(".deck-card")?.style?.backgroundImage;
+      if (bg) return bg;
+      return iconURL(
+        "deck_back_" + (d?.faction ?? card.faction ?? "neutral"),
+        "jpg",
+      );
+    } catch (e) {
+      return iconURL("deck_back_neutral", "jpg");
+    }
+  },
+
+  _cover(card, elem) {
+    if (!elem) return null;
+    if (elem._fxCover && elem._fxCover.parentElement === elem)
+      return elem._fxCover;
+    try {
+      if (elem.isConnected && getComputedStyle(elem).position === "static") {
+        if (this.cfg()?.debug)
+          console.warn("[CardFlipFx] card element is position:static", elem);
+        return null;
+      }
+      const cover = document.createElement("div");
+      const css = {
+        position: "absolute",
+        top: "0",
+        left: "0",
+        width: "100%",
+        height: "100%",
+        margin: "0",
+        padding: "0",
+        "box-sizing": "border-box",
+        "z-index": "50",
+        "pointer-events": "none",
+        "border-radius": "inherit",
+        display: "block",
+        opacity: "1",
+        visibility: "visible",
+        transform: "none",
+        "background-image": this._backImage(card),
+        "background-size": "100% 100%",
+        "background-repeat": "no-repeat",
+        "background-position": "center",
+      };
+      for (const k in css) cover.style.setProperty(k, css[k], "important");
+      elem.appendChild(cover);
+      elem._fxCover = cover;
+      return cover;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  _opt(cfg, source, dest) {
+    if (!dest) return null;
+    const myHand = typeof player_me !== "undefined" ? player_me.hand : null;
+    if (source) {
+      if (cfg.draw?.use && source instanceof Deck && dest === myHand)
+        return cfg.draw;
+      const deckPlay = cfg.deckPlay ?? cfg.draw;
+      if (
+        deckPlay?.use &&
+        source instanceof Deck &&
+        (dest instanceof Row || dest instanceof Weather)
+      )
+        return deckPlay;
+      if (
+        cfg.opponentPlay?.use &&
+        source instanceof HandOpponent &&
+        !(dest instanceof HandOpponent)
+      )
+        return cfg.opponentPlay;
+      return null;
+    }
+    const spawn = cfg.spawn ?? cfg.draw;
+    if (
+      spawn?.use &&
+      (dest instanceof Row || dest instanceof Weather || dest === myHand)
+    )
+      return spawn;
+    return null;
+  },
+
+  plan(card, source, dest) {
+    try {
+      const cfg = this.cfg();
+      if (!cfg || !card) return null;
+      const opt = this._opt(cfg, source, dest);
+      if (cfg.debug)
+        console.log(
+          "[CardFlipFx] plan",
+          card.name,
+          source?.constructor?.name ?? "no source",
+          "->",
+          dest?.constructor?.name,
+          opt ? "FLIP" : "no flip",
+        );
+      if (!opt) return null;
+      return {
+        begin: (elem) => {
+          elem = elem ?? card.elem;
+          if (this._cover(card, elem)) this._hold(elem);
+        },
+        finish: (elem, d) => {
+          elem = elem ?? card.elem;
+          if (elem?._fxCover) this._flip(cfg, opt, card, elem, d);
+          else this._release(elem);
+        },
+      };
+    } catch (e) {
+      return null;
+    }
+  },
+
+  async _flip(cfg, opt, card, elem, dest) {
+    if (elem._fxFlipping) return;
+    elem._fxFlipping = true;
+    const anims = [];
+    try {
+      const waitMs = opt.waitForArrivalMs ?? 1000;
+      const t0 = performance.now();
+      while (
+        performance.now() - t0 < waitMs &&
+        !(dest?.cards && dest.cards.includes(card) && elem.isConnected)
+      ) {
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      if (!elem.isConnected) return;
+      if (getComputedStyle(elem).position === "static") return;
+      await sleep(opt.flipDelayMs ?? 120);
+      if (!elem.isConnected) return;
+
+      const flipMs = opt.flipMs ?? 380;
+      const a1 = elem.animate([{ rotate: "y 0deg" }, { rotate: "y 90deg" }], {
+        duration: flipMs / 2,
+        easing: "ease-in",
+        fill: "forwards",
+      });
+      anims.push(a1);
+      await a1.finished;
+      elem._fxCover?.remove();
+      const a2 = elem.animate([{ rotate: "y 90deg" }, { rotate: "y 0deg" }], {
+        duration: flipMs / 2,
+        easing: "ease-out",
+      });
+      anims.push(a2);
+      await a2.finished;
+    } catch (e) {
+      if (cfg.debug) console.warn("[CardFlipFx] failed", e);
+    } finally {
+      anims.forEach((a) => {
+        try {
+          a.cancel();
+        } catch (e) {}
+      });
+      elem._fxCover?.remove();
+      elem._fxCover = null;
+      elem._fxFlipping = false;
+      this._release(elem);
+    }
+  },
+};
+
+async function addCardWithSpawnFlip(container, card) {
+  const f = CardFlipFx.plan(card, null, container);
+  if (f) f.begin(card.elem);
+  const added = container.addCard(card);
+  if (f) f.finish(card.elem, container);
+  return await added;
+}
+
 class Carousel {
   constructor(
     container,
@@ -7049,6 +7701,8 @@ class Carousel {
     this.cancelled = false;
     this.count_math = count;
     this.maxCount = count;
+    this.viewOnly = !!(action && action.__viewOnly);
+    this._shifts = 0;
 
     if (!Carousel.elem) {
       Carousel.elem = document.getElementById("carousel");
@@ -7106,12 +7760,18 @@ class Carousel {
     } else {
       GwentOverlay.show("top1", card_name_info(currentCard, 9999));
     }
+    CarouselFx.attach(this);
   }
 
   // Called by the client to cycle cards displayed by n
   shift(event, n) {
     (event || window.event).stopPropagation();
+    const prevIndex = this.index;
     this.index = Math.max(0, Math.min(this.indices.length - 1, this.index + n));
+    if (this.index !== prevIndex) {
+      this._shifts++;
+      CarouselFx.onShift(this);
+    }
     this.update();
   }
 
@@ -7119,6 +7779,7 @@ class Carousel {
   async select(event) {
     //    console.log("SELECT EVENT DEBUG", event, " and this actionString", this.action.toString());
     (event || window.event).stopPropagation();
+    CarouselFx.pick(this);
     --this.count;
     //  console.log("Karuzela", this);
     const current = this.maxCount - this.count;
@@ -7127,7 +7788,10 @@ class Carousel {
     } else {
       this.title_elem.textContent = this.title;
     }
-    if (this.isLastSelection()) this.elem.classList.add("hide");
+    if (this.isLastSelection()) {
+      this.elem.classList.add("hide");
+      CarouselFx.detach(this);
+    }
     if (this.count <= 0) ui.enablePlayer(false);
 
     const actionString = this.action.toString();
@@ -7269,10 +7933,12 @@ class Carousel {
         card_name_info(currentCard, 9999),
       );
     }
+    CarouselFx.refresh(this);
   }
 
   // Clears and quits the current carousel
   exit() {
+    CarouselFx.detach(this);
     for (let x of this.previews) x.style.backgroundImage = "";
     this.elem.classList.add("hide");
     GwentOverlay.hide();
@@ -8161,7 +8827,10 @@ async function translateTo(card, container_source, container_dest) {
   }
   if (container_source instanceof Row && container_dest === player_me.hand)
     y *= 7 / 8;
+  const flip = CardFlipFx.plan(card, container_source, container_dest);
+  if (flip) flip.begin(elem);
   await translate(elem, x, y);
+  if (flip) flip.finish(elem, container_dest);
 
   // Returns true if the element is visible in the viewport
   function isInDocument(elem) {

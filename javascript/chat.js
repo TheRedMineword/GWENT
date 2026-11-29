@@ -61,14 +61,119 @@ console.log(
   ` ${fullcahturl}`,
   ` ${atob(api_url_msg_mode)}://${api_url_msg}/api/message`,
 );
+const CHAT_MUTE_STORAGE_KEY = "gw_cv_2";
+const chatInputPlaceholder = input2.placeholder;
+let chatMuteTimer = null;
 
-async function sendChatMessage() {
-  if (!isconnectedtosession) return;
-  const text = input2.value.trim();
-  if (!text) return;
-  if (!current_op) {
-    alert("Cant send messsage while in empty session");
+function chatMuteSig(n) {
+  const s = `gw:${n}`;
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+
+function loadChatMute() {
+  try {
+    const raw = localStorage.getItem(CHAT_MUTE_STORAGE_KEY);
+    if (!raw) return 0;
+    const [n, sig] = atob(raw).split(".");
+    const until = Number(n);
+    return Number.isFinite(until) && sig === chatMuteSig(until) ? until : 0;
+  } catch (e) {
+    return 0;
+  }
+}
+
+function saveChatMute(until) {
+  try {
+    if (!until) localStorage.removeItem(CHAT_MUTE_STORAGE_KEY);
+    else
+      localStorage.setItem(
+        CHAT_MUTE_STORAGE_KEY,
+        btoa(`${until}.${chatMuteSig(until)}`),
+      );
+  } catch (e) {}
+}
+
+let chatMuteUntil = loadChatMute();
+if (chatMuteUntil <= Date.now()) {
+  chatMuteUntil = 0;
+  saveChatMute(0);
+}
+
+function chatMuteLeftMs() {
+  return Math.max(0, chatMuteUntil - Date.now());
+}
+
+function formatChatMute(ms) {
+  const s = Math.ceil(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function refreshChatMuteUI() {
+  const left = chatMuteLeftMs();
+  if (left > 0) {
+    input2.disabled = true;
+    sendBtn2.disabled = true;
+    input2.placeholder = `Muted: ${formatChatMute(left)}`;
     return;
+  }
+
+  // mute is over
+  clearInterval(chatMuteTimer);
+  chatMuteTimer = null;
+  input2.disabled = false;
+  sendBtn2.disabled = false;
+  input2.placeholder = chatInputPlaceholder;
+  if (chatMuteUntil) {
+    chatMuteUntil = 0;
+    saveChatMute(0);
+    addMessage("system", "You can chat again.");
+  }
+}
+
+function startChatMute(untilMs) {
+  chatMuteUntil = untilMs;
+  saveChatMute(untilMs);
+  refreshChatMuteUI();
+  if (!chatMuteTimer) chatMuteTimer = setInterval(refreshChatMuteUI, 1000);
+}
+
+// 403 { moderated: true, action: "warn" | "block" | "mute", message, secondsLeft, until }
+// = the server refused the message because of the word filter (or because we are muted).
+function handleChatModerated(data) {
+  const action = data?.action;
+
+  if (action === "mute") {
+    const until =
+      Number(data.secondsLeft) > 0
+        ? Date.now() + Number(data.secondsLeft) * 1000
+        : Number(data.until) || 0;
+    if (until > Date.now()) startChatMute(until);
+    input2.value = ""; // do not keep the offending text around
+  }
+  // warn / block: the text stays in the input so it can be edited and sent again
+
+  const fallback = {
+    mute: "You are muted.",
+    block:
+      "Your message was blocked: it contains language that is not allowed.",
+    warn: "Your message was not sent: it contains a word that is not allowed.",
+  };
+  addMessage(
+    "system",
+    data?.message || fallback[action] || "Your message was not sent.",
+  );
+}
+
+// Shared by sendChatMessage / sendChatMessageStrig. Returns true when the message was sent.
+async function chatPost(text, notify) {
+  const muteLeft = chatMuteLeftMs();
+  if (muteLeft > 0) {
+    if (notify) {
+      addMessage("system", `You are muted for ${formatChatMute(muteLeft)}.`);
+    }
+    return false;
   }
 
   try {
@@ -91,6 +196,24 @@ async function sendChatMessage() {
     // Try to parse response (even for errors)
     const data = await res.json().catch(() => null);
 
+    // word filter / mute: not an error, nothing to alert about
+    if (res.status === 403 && data?.moderated) {
+      console.warn("[CHAT] moderated:", data);
+      handleChatModerated(data);
+      return false;
+    }
+
+    // 429: sending too fast (server allows 1 message per second), keep the text and let them retry
+    if (res.status === 429) {
+      if (notify) {
+        addMessage(
+          "system",
+          data?.error || "You're sending messages too fast, slow down.",
+        );
+      }
+      return false;
+    }
+
     if (!res.ok) {
       console.error("Message send failed:", res.status, data);
 
@@ -106,11 +229,14 @@ async function sendChatMessage() {
           ),
       );
 
-      return;
+      return false;
     }
     console.log(`[CHAT] response, ${JSON.stringify(data)}`);
-    addMessage("me", data?.sent.message);
+    addMessage("me", data?.sent?.message);
     input2.value = "";
+    // word filter "warn": the message went out, but the server still warns the sender
+    if (data?.warning) addMessage("system", data.warning);
+    return true;
   } catch (err) {
     console.error("Network error:", err);
 
@@ -125,7 +251,20 @@ async function sendChatMessage() {
           2,
         ),
     );
+    return false;
   }
+}
+
+async function sendChatMessage() {
+  if (!isconnectedtosession) return;
+  const text = input2.value.trim();
+  if (!text) return;
+  if (!current_op) {
+    alert("Cant send messsage while in empty session");
+    return;
+  }
+
+  await chatPost(text, true);
 }
 
 async function sendChatMessageStrig(atext) {
@@ -137,60 +276,7 @@ async function sendChatMessageStrig(atext) {
     return;
   }
 
-  try {
-    const res = await fetch(
-      `${atob(api_url_msg_mode)}://${api_url_msg}/api/message`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          session_id: ThisSessionId,
-          player_id: current_op.me_id,
-          type: "chat",
-          message: text,
-        }),
-      },
-    );
-
-    // Try to parse response (even for errors)
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-      console.error("Message send failed:", res.status, data);
-
-      alert(
-        "Send failed:\n" +
-          JSON.stringify(
-            {
-              status: res.status,
-              response: data,
-            },
-            null,
-            2,
-          ),
-      );
-
-      return;
-    }
-    console.log(`[CHAT] response, ${JSON.stringify(data)}`);
-    addMessage("me", data?.sent.message);
-    input2.value = "";
-  } catch (err) {
-    console.error("Network error:", err);
-
-    alert(
-      "Network error:\n" +
-        JSON.stringify(
-          {
-            message: err?.message,
-            stack: err?.stack,
-          },
-          null,
-          2,
-        ),
-    );
-  }
+  await chatPost(text, false);
 }
 
 function addMessage(type, text) {
@@ -259,4 +345,6 @@ function disableChat() {
     clearUnread();
   }
 }
+// still muted from before a refresh: lock the input again
+if (chatMuteLeftMs() > 0) startChatMute(chatMuteUntil);
 console.log("[CHAT] Chat loaded");

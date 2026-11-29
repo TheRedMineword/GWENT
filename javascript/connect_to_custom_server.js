@@ -198,6 +198,10 @@ const IGNORE_PATTERNS = [
   "MAX_WINDOW_SHORT_SIDE",
   "MAX_WINDOW_WIDTH",
   "_coinNoticeState",
+
+  "CHAT_MUTE_STORAGE_KEY",
+  "chatInputPlaceholder",
+  "chatMuteTimer",
 ];
 const LOG_PREFIX = "[CUSTOM_SERVER]";
 
