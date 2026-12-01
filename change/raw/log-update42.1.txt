@@ -35,7 +35,7 @@ This patch brings few changes to card animations
 + Added Work In Progress for new card! !new!
 --- Fixed missing row scores in winter theme, silly mistake
 & When I was maintaining the game, I did check the logs, and dear godling
-& Third round ended with score **433 - 1008**, guys, idk how you two did it, but I fear ya, not even I using DEV magic did that
+& Third round ended with score **433 - 1008**, guys, idk how you two did it, but I fear ya
 & Please note that record to that day was 162 to 231 (set by me) in regular match
 & Congratulations
 + Added new profile picture "It's over 9000!" !new!
