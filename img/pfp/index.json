@@ -107,5 +107,10 @@
     "name": "Does she know how to make grilled cheese?",
     "id": "tf2spy_cheese",
     "url": "img/pfp/_/tf2spy_cheese.jpg"
+  },
+  {
+    "name": "It's over 9000!",
+    "id": "anim_its_over_90000",
+    "url": "img/pfp/_/itsover9000gif.gif"
   }
 ]

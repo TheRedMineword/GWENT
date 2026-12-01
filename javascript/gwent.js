@@ -1433,8 +1433,10 @@ socket.onmessage = async (event) => {
       }
       console.log("[OPHAND]", "OP", "PLAY", card, cards_to_find, data);
       if (data.doppler?.a ?? false) {
-        it_is_me_an_doppler = data.doppler.b;
+        // keep the whole {a, b}: dopler.placed reads it_is_me_an_doppler.a / .b
+        it_is_me_an_doppler = data.doppler;
       }
+      iceshock_pick_in = data.iceshock ?? null;
       if (!data.target_fake.a) {
         const splitRowName = data.row.split("-");
         let row;
@@ -1474,6 +1476,7 @@ socket.onmessage = async (event) => {
         await playFakeCard(data.target_fake.b);
         player_op.endTurn();
       }
+      iceshock_pick_in = null;
       console.log("[OPHAND]", "PLAY EXCUTE DONE, SYNC2");
       try {
         console.log(
@@ -1659,10 +1662,14 @@ async function sunlightEffect(duration = 1900) {
 
 function fillCardElements(cards, player) {
   for (let i = 0; i < cards.length; i++) {
-    const cardFromDict = card_dict.find(
-      (dict) => dict.filename === cards[i].filename,
-    );
-    cards[i] = new Card(cardFromDict, player);
+    cards[i] =
+      cardFromFilename(cards[i].filename, player) ??
+      new Card(
+        card_dict.find(
+          (dict) => dict.filename === filenameBase(cards[i].filename),
+        ),
+        player,
+      );
   }
   return cards;
 }
@@ -2298,7 +2305,9 @@ function card_name_info(card, overflow = 65) {
   //  var strings = getTranslation("card_info.strings");
   try {
     var gender = "male";
-    var aa = card?.filename ? card_name_class[card.filename] : "none_";
+    var aa = card?.filename
+      ? card_name_class[filenameBase(card.filename)]
+      : "none_";
     if (!aa) {
       aa = "none_";
     }
@@ -2313,7 +2322,8 @@ function card_name_info(card, overflow = 65) {
           aa,
           element.if === aa.split("_")[0],
           card.hero == element.hero,
-          element.if === aa.replace("%g", card_gender[card.filename]),
+          element.if ===
+            aa.replace("%g", card_gender[filenameBase(card.filename)]),
           card.hero == element.hero,
         );
         if (element.mode === "split") {
@@ -2323,7 +2333,8 @@ function card_name_info(card, overflow = 65) {
           }
         } else if (element.mode !== "filename") {
           if (
-            element.if === aa.replace("%g", card_gender[card.filename]) &&
+            element.if ===
+              aa.replace("%g", card_gender[filenameBase(card.filename)]) &&
             card.hero == element.hero
           ) {
             gender = element.gender;
@@ -2333,10 +2344,10 @@ function card_name_info(card, overflow = 65) {
                 case "bad_lady":
                   console.log(
                     "BAD LADY POLISH OVERWRITE?",
-                    card.filename,
+                    filenameBase(card.filename),
                     element,
                   );
-                  if (card.filename === element?.extra) {
+                  if (filenameBase(card.filename) === element?.extra) {
                     card.heroo = false;
                   }
                   break;
@@ -2344,7 +2355,7 @@ function card_name_info(card, overflow = 65) {
             }
           }
         } else {
-          if (card.filename === element.if) {
+          if (filenameBase(card.filename) === element.if) {
             gender = element.gender;
             r63hit = true;
           }
@@ -2366,7 +2377,7 @@ function card_name_info(card, overflow = 65) {
       b === "agile" ||
       b === "all"
     ) {
-      var c = card_gender[card.filename];
+      var c = card_gender[filenameBase(card.filename)];
       if (r63hit) {
         c = gender;
       } else {
@@ -2376,7 +2387,7 @@ function card_name_info(card, overflow = 65) {
       }
       b = `${b}_isHero:${card.heroo}_${c}`;
     }
-    if (card_gender[card.filename] === "female") {
+    if (card_gender[filenameBase(card.filename)] === "female") {
       gender = "female";
     }
     var unit = getTranslation(`card_info.unit_${gender}`);
@@ -2393,7 +2404,7 @@ function card_name_info(card, overflow = 65) {
     console.log(
       "card_name_info",
       b,
-      card.filename,
+      filenameBase(card.filename),
       gender,
       `card_info.classes.${(aa ?? "undefined").replace("%g", gender)}`,
       `debug pick prefix suffic sourse: \"${aa.split(classdecorsplitchar)[0]}\" full var: `,
@@ -3059,7 +3070,7 @@ class Row extends CardContainer {
   async addCard(card) {
     //		console.log("ADD CARD", card);
     if (card.hero) {
-      var card_info = `${JSON.stringify({ a: card.faction + "_" + card.filename, b: card.holder.id, c: card.holder.tag, d: card.name, f: card.row })}-${gameID}`;
+      var card_info = `${JSON.stringify({ a: card.faction + "_" + filenameBase(card.filename), b: card.holder.id, c: card.holder.tag, d: card.name, f: card.row })}-${gameID}`;
       var card_id_for_hero = card_info;
       //if (!herocardsdb.includes(card_id_for_hero)) {
       //  herocardsdb.push(card_id_for_hero);
@@ -3314,7 +3325,7 @@ class Row extends CardContainer {
     if (this.cards.some((c) => c.filename === "yrden")) {
       if (card.hero) {
         return total;
-      } else if (card.filename === "yrden") {
+      } else if (filenameBase(card.filename) === "yrden") {
         if (this.cards.filter((c) => c.filename === "yrden").length > 1) {
           total =
             -1 * (this.cards.filter((c) => c.filename === "yrden").length - 1);
@@ -3328,7 +3339,7 @@ class Row extends CardContainer {
     if (this.cards.some((c) => c.filename === "igni")) {
       if (card.hero) {
         return total;
-      } else if (card.filename === "igni") {
+      } else if (filenameBase(card.filename) === "igni") {
         total = 0;
       } else {
         total = total + 1; //this.cards.filter(c => c.filename === "igni").length;
@@ -3806,7 +3817,18 @@ class Board {
     } catch (err) {}
     const spawnFlip = source ? null : CardFlipFx.plan(card, null, dest);
     if (spawnFlip) spawnFlip.begin(card.elem);
-    await translateTo(card, source ? source : null, dest);
+    let morphed = false;
+    if (
+      source instanceof Row &&
+      dest instanceof Grave &&
+      !card.isSpecial() &&
+      (card.abilities.includes("avenger") ||
+        card.abilities.includes("dopavenger"))
+    ) {
+      morphed = await CardFlipFx.avengerMorph(card, source);
+    }
+    if (!morphed) await translateTo(card, source ? source : null, dest);
+    if (morphed) CardFlipFx.clearCover(card.elem);
     const added = dest.addCard(source ? source.removeCard(card) : card);
     if (spawnFlip) spawnFlip.finish(card.elem, dest);
     await added;
@@ -5166,27 +5188,96 @@ class Card {
   // Sets and displays the current power of this card
   setPower(n) {
     if (this.isDecoyMath) return;
-    let elem = this.elem.children[0].children[0];
+    const paint = () => this._paintPower();
+    const e = this.elem;
     if (n !== this.power) {
+      const prevPower = this.power;
       this.power = n;
-      elem.innerHTML = this.power;
+      if (
+        !this._silentPower &&
+        !e._fxSpinning &&
+        CardFlipFx.shouldFlipOnPower(this, prevPower, n) &&
+        CardFlipFx.flipPower(this, paint)
+      )
+        return;
     }
+    // a flip is already running: it repaints the latest value itself
+    if (e._fxSpinning && !e._fxSpinMid) return;
+    paint();
+  }
+
+  // Draws the current power number + colour
+  _paintPower() {
+    const elem = this.elem.children[0].children[0];
+    const p = this.power;
+    elem.innerHTML = p;
     if (!this.abilities?.includes("witcherschool")) {
       elem.style.color =
-        n > this.basePower ? "goldenrod" : n < this.basePower ? "red" : "";
+        p > this.basePower ? "goldenrod" : p < this.basePower ? "red" : "";
     } else {
-      elem.style.color =
-        n > deepClone(this.basePower + getWitcherUnityBonus(this))
-          ? "goldenrod"
-          : n < deepClone(this.basePower + getWitcherUnityBonus(this))
-            ? "red"
-            : "";
+      const b = deepClone(this.basePower + getWitcherUnityBonus(this));
+      elem.style.color = p > b ? "goldenrod" : p < b ? "red" : "";
+    }
+  }
+
+  setIcedBase(newBase, hero) {
+    const heroFlag = hero === undefined ? this._icedHero : hero;
+    const fn = buildIcedFilename(this.filename, newBase, heroFlag);
+    if (Number(newBase) !== this.basePower && this.elem) {
+      // flip once for the power change this shock causes, then forget it
+      const el = this.elem;
+      el._fxIcedFlip = true;
+      clearTimeout(el._fxIcedTimer);
+      el._fxIcedTimer = setTimeout(() => (el._fxIcedFlip = false), 2500);
+    }
+    this.basePower = Number(newBase);
+    this.filename = fn;
+    this._raw = Object.assign({}, this._raw, {
+      strength: String(newBase),
+      filename: fn,
+    });
+    this._icedHero = heroFlag;
+    if (heroFlag !== undefined && heroFlag !== this.hero) {
+      this.hero = heroFlag;
+      this._raw.ability = setAbilityHero(this._raw.ability, heroFlag);
+      const apply = () => {
+        try {
+          this.elem.classList.toggle("hero", heroFlag);
+          this.elem.children[0].style.backgroundImage = iconURL(
+            heroFlag ? "power_hero" : "power_normal",
+          );
+          let d = "";
+          if (this.row === "agile") d = ability_dict["agile"].description;
+          else if (this.row === "all") d = ability_dict["all_rows"].description;
+          else if (this.hero) d = ability_dict["hero"].description;
+          for (let i = this.abilities.length - 1; i >= 0; --i)
+            d += ability_dict[this.abilities[i]].description;
+          this.desc = d;
+        } catch (e) {
+          console.warn("[ICESHOCK] hero visual refresh failed", e);
+        }
+      };
+      const e = this.elem;
+      if (CardFlipFx.canSpin(this)) {
+        // swap the hero look while the card is face down
+        CardFlipFx.flipPower(this, () => {
+          apply();
+          this._paintPower();
+        });
+      } else if (e?._fxSpinning && !e._fxSpinMid) {
+        (e._fxMidQueue ||= []).push(apply); // runs when the card is hidden
+      } else apply();
     }
   }
 
   // Resets the power of this card to default
   resetPower() {
-    this.setPower(this.basePower);
+    this._silentPower = true; // no spin when a card leaves the row
+    try {
+      this.setPower(this.basePower);
+    } finally {
+      this._silentPower = false;
+    }
   }
 
   // Automatically sends and translates this card to its apropriate row from the passed source
@@ -6487,6 +6578,10 @@ class UI {
 
   // Called when the player selects a selectable card
   async selectCard(card) {
+    if (this.boardPick) {
+      if (this.boardPick.cards.includes(card)) this.boardPick.resolve(card);
+      return;
+    }
     if (CardFlipFx.isBusy()) return;
     extraJSON = extraJSON;
     var handData = await serializeCards(player_me.hand.cards);
@@ -6541,6 +6636,7 @@ class UI {
   // Called when the player selects a selectable CardContainer
   // LEO - aqui de fato coloca a carta na coluna.
   async selectRow(row, opponentCard = null) {
+    if (this.boardPick) return; // board pick mode: a row click must not open the row viewer
     if (opponentCard === null && CardFlipFx.isBusy()) return;
     extraJSON = extraJSON;
     var handData = await serializeCards(player_me.hand.cards);
@@ -6576,7 +6672,13 @@ class UI {
     } else if (card.isDecoy) {
       return;
     } else {
-      await board.moveTo(card, row, card.holder.hand);
+      iceshock_pick_out = null;
+      iceshock_playing_card = card;
+      try {
+        await board.moveTo(card, row, card.holder.hand);
+      } finally {
+        iceshock_playing_card = null;
+      }
     }
     var handData_after = await serializeCards(player_me.hand.cards);
     console.log("HandData_after", handData_after);
@@ -6589,10 +6691,12 @@ class UI {
         row: nomeColuna,
         target_fake: pickedfakecard,
         doppler: it_is_me_an_doppler,
+        iceshock: iceshock_pick_out,
         isMeHand: handData,
         HandMePost: handData_after,
       }),
     );
+    iceshock_pick_out = null;
     pickedfakecard = { a: false, b: null };
     it_is_me_an_doppler = null;
     await resolve_extrajson_procces();
@@ -6935,6 +7039,52 @@ class UI {
   async popup(yesName, yes, noName, no, title, description) {
     let p = new Popup(yesName, yes, noName, no, title, description);
     await sleepUntil(() => !Popup.curr);
+  }
+
+  pickBoardCard(cards, title) {
+    if (!cards || cards.length === 0) return Promise.resolve(null);
+    if (!document.getElementById("pick-board-style")) {
+      const st = document.createElement("style");
+      st.id = "pick-board-style";
+      st.textContent =
+        ".pick-board-target{cursor:pointer!important;pointer-events:auto!important;" +
+        "box-shadow:0 0 0 2px #7fdcff,0 0 14px 4px rgba(127,220,255,.85)!important;" +
+        "border-radius:3px;animation:pickBoardPulse 1.1s ease-in-out infinite;z-index:5;position:relative}" +
+        ".pick-board-target:hover{transform:scale(1.08);filter:brightness(1.25)}" +
+        "@keyframes pickBoardPulse{50%{box-shadow:0 0 0 2px #fff,0 0 22px 7px rgba(127,220,255,1)}}";
+      document.head.appendChild(st);
+    }
+    return new Promise((resolve) => {
+      const finish = (card) => {
+        this.boardPick = null;
+        cards.forEach((c) => c.elem.classList.remove("pick-board-target"));
+        for (const row of board.row)
+          row.elem.classList.remove("row-selectable");
+        this.setSelectable(null, false);
+        this.enablePlayer(false);
+        GwentOverlay.hide();
+        resolve(card);
+      };
+      this.boardPick = { cards, resolve: finish };
+      // lock everything, then re-open only rows that hold a candidate
+      for (const row of board.row) {
+        const has = row.cards.some((c) => cards.includes(c));
+        row.elem.classList.toggle("noclick", !has);
+        row.elem.classList.toggle("row-selectable", has);
+        row.elem_special.classList.add("noclick");
+        for (const c of row.cards) c.elem.classList.add("noclick");
+      }
+      weather.elem.classList.add("noclick");
+      cards.forEach((c) => {
+        c.elem.classList.remove("noclick");
+        c.elem.classList.add("pick-board-target");
+      });
+      this.enablePlayer(true);
+      tocar("explaining", false);
+      try {
+        GwentOverlay.show("top", title || "Pick a target");
+      } catch (e) {}
+    });
   }
 
   // Enables or disables selection and highlighting of rows specific to the card
@@ -7617,6 +7767,212 @@ const CardFlipFx = {
       };
     } catch (e) {
       return null;
+    }
+  },
+
+  clearCover(elem) {
+    try {
+      elem?._fxCover?.remove();
+      if (elem) elem._fxCover = null;
+    } catch (e) {}
+  },
+
+  canSpin(card) {
+    try {
+      if (!this.cfg()?.spin?.use || card._silentPower) return false;
+      const elem = card.elem;
+      if (!elem || !elem.isConnected) return false;
+      if (elem._fxSpinning || elem._fxFlipping || elem._fxCover) return false;
+      if (!board.row.some((r) => r.cards.includes(card))) return false;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  },
+
+  shouldFlipOnPower(card, from, to) {
+    try {
+      const cfg = this.cfg();
+      const o = cfg?.spin;
+      if (!o?.use) return false;
+      if (!isFinite(from) || !isFinite(to) || from === to) return false;
+      const elem = card.elem;
+      if (!elem || !elem.isConnected) return false;
+      if (elem._fxFlipping || elem._fxCover) return false;
+      // always-on group
+      if ((o.abilities ?? []).some((a) => card.abilities?.includes(a)))
+        return true;
+      if (o.icedCards && elem._fxIcedFlip) {
+        elem._fxIcedFlip = false;
+        return true;
+      }
+      // every other card
+      const oth = o.others;
+      if (!oth?.use) return false;
+      if (oth.any) return true;
+      const row = board.row.find((r) => r.cards.includes(card));
+      if (!row) return false;
+      const ef = row.effects;
+      if (oth.horn && ef.horn - (card.abilities.includes("horn") ? 1 : 0) > 0)
+        return true;
+      if (
+        oth.morale &&
+        ef.morale + (card.abilities.includes("morale") ? -1 : 0) > 0
+      )
+        return true;
+      if (oth.bond && (ef.bond?.[card.id_bond()] ?? 0) > 1) return true;
+      if (oth.weather && ef.weather) return true;
+      return false;
+    } catch (e) {
+      return false;
+    }
+  },
+
+  // Face -> back, paint() swaps the number while face down, back -> face.
+  // Returns true when the flip was started (it owns painting from then on).
+  flipPower(card, paint) {
+    const elem = card.elem;
+    const o = this.cfg()?.spin ?? {};
+    elem._fxSpinning = true;
+    elem._fxSpinMid = false;
+    (async () => {
+      const anims = [];
+      // one quarter turn (0<->90deg); fill:"forwards" keeps the card edge-on
+      // between steps so nothing ever pops back to 0deg early.
+      const turn = (from, to, ease, ms) => {
+        const a = elem.animate(
+          [{ rotate: `y ${from}deg` }, { rotate: `y ${to}deg` }],
+          { duration: ms, easing: ease, fill: "forwards" },
+        );
+        anims.push(a);
+        return a.finished;
+      };
+      try {
+        const q = Math.max(40, (o.flipMs ?? 800) / 4);
+        // 1) face turns away
+        await turn(0, 90, "ease-in", q);
+        // 2) edge-on: put the back on, change the number while hidden
+        this._cover(card, elem);
+        elem._fxSpinMid = true;
+        (elem._fxMidQueue ?? []).forEach((fn) => {
+          try {
+            fn();
+          } catch (e) {}
+        });
+        elem._fxMidQueue = null;
+        paint();
+        // 3) back turns towards the player
+        await turn(90, 0, "ease-out", q);
+        if (o.holdMs) await sleep(o.holdMs); // shown face down
+        // 4) back turns away again
+        await turn(0, 90, "ease-in", q);
+        // 5) edge-on: remove the back (shows the new face)
+        this.clearCover(elem);
+        // 6) face turns towards the player
+        await turn(90, 0, "ease-out", q);
+      } catch (e) {
+        if (this.cfg()?.debug) console.warn("[CardFlipFx] flipPower failed", e);
+      } finally {
+        this.clearCover(elem);
+        anims.forEach((a) => {
+          try {
+            a.cancel();
+          } catch (e) {}
+        });
+        elem._fxSpinning = false;
+        elem._fxSpinMid = false;
+        (elem._fxMidQueue ?? []).forEach((fn) => {
+          try {
+            fn();
+          } catch (e) {}
+        });
+        elem._fxMidQueue = null;
+        paint(); // always end on the latest value
+      }
+    })();
+    return true;
+  },
+
+  // Dopler: same look as avenger. The played card turns face down and
+  // travels to the enemy row, then the real copy takes its place.
+  async doplerMorph(card, source, targetRow) {
+    try {
+      const o = this.cfg()?.avenger;
+      if (!o?.use) return false;
+      const elem = card.elem;
+      if (!elem?.isConnected || !targetRow) return false;
+      if (getComputedStyle(elem).position === "static") return false;
+      this.busy++;
+      try {
+        const flipMs = o.flipMs ?? 380;
+        const a1 = elem.animate([{ rotate: "y 0deg" }, { rotate: "y 90deg" }], {
+          duration: flipMs / 2,
+          easing: "ease-in",
+          fill: "forwards",
+        });
+        await a1.finished;
+        this._cover(card, elem);
+        const a2 = elem.animate([{ rotate: "y 90deg" }, { rotate: "y 0deg" }], {
+          duration: flipMs / 2,
+          easing: "ease-out",
+        });
+        a1.cancel();
+        await a2.finished;
+        await translateTo(card, source, targetRow);
+        this.clearCover(elem);
+      } finally {
+        setTimeout(() => {
+          this.busy = Math.max(0, this.busy - 1);
+        }, this.cfg()?.guardMs ?? 300);
+      }
+      return true;
+    } catch (e) {
+      console.warn("[CardFlipFx] doplerMorph failed", e);
+      return false;
+    }
+  },
+
+  // Avenger: face -> back, travel to the new row. Returns true if handled
+  // (the caller then must NOT animate the card to the grave).
+  async avengerMorph(card, source) {
+    try {
+      const cfg = this.cfg();
+      const o = cfg?.avenger;
+      if (!o?.use) return false;
+      const elem = card.elem;
+      if (!elem?.isConnected) return false;
+      if (getComputedStyle(elem).position === "static") return false;
+      const kind = card.abilities.includes("dopavenger") ? "dop" : "";
+      const spawn = createAvengerSpawn(card, kind);
+      if (!spawn) return false;
+      card._avengerSpawn = spawn; // reused by the "removed" hook
+      this.busy++;
+      try {
+        const flipMs = o.flipMs ?? 380;
+        const a1 = elem.animate([{ rotate: "y 0deg" }, { rotate: "y 90deg" }], {
+          duration: flipMs / 2,
+          easing: "ease-in",
+          fill: "forwards",
+        });
+        await a1.finished;
+        this._cover(card, elem);
+        const a2 = elem.animate([{ rotate: "y 90deg" }, { rotate: "y 0deg" }], {
+          duration: flipMs / 2,
+          easing: "ease-out",
+        });
+        a1.cancel();
+        await a2.finished;
+        const targetRow = board.getRow(spawn.bdf, spawn.row_is, card.holder);
+        await translateTo(card, source, targetRow);
+      } finally {
+        setTimeout(() => {
+          this.busy = Math.max(0, this.busy - 1);
+        }, cfg.guardMs ?? 300);
+      }
+      return true;
+    } catch (e) {
+      console.warn("[CardFlipFx] avengerMorph failed", e);
+      return false;
     }
   },
 
@@ -8930,6 +9286,47 @@ async function fade(fadeIn, elem, dur, delay) {
   }, dur / 24);
 }
 
+function filenameBase(fn) {
+  return String(fn ?? "").split("?")[0];
+}
+function filenameParams(fn) {
+  return new URLSearchParams(String(fn ?? "").split("?")[1] ?? "");
+}
+function buildIcedFilename(base, power, hero) {
+  let q = "?iced=" + power;
+  if (hero !== undefined && hero !== null) q += "&hero=" + (hero ? 1 : 0);
+  return filenameBase(base) + q;
+}
+function setAbilityHero(ability, hero) {
+  const t = String(ability ?? "")
+    .split(" ")
+    .filter((x) => x && x !== "hero");
+  if (hero) t.unshift("hero");
+  return t.join(" ");
+}
+// Builds a Card from a (possibly "?iced=" suffixed) filename.
+// Use this everywhere a card is rebuilt from a filename (deserializeCards too).
+function cardFromFilename(filename, player) {
+  const base = filenameBase(filename);
+  const dict = card_dict.find((c) => c.filename === base);
+  if (!dict) return null;
+  const params = filenameParams(filename);
+  if (!params.has("iced")) return new Card(dict, player);
+  const iced = Number(params.get("iced"));
+  const data = Object.assign({}, dict, {
+    strength: String(isFinite(iced) ? iced : dict.strength),
+    filename: String(filename),
+  });
+  let heroFlag;
+  if (params.has("hero")) {
+    heroFlag = params.get("hero") === "1";
+    data.ability = setAbilityHero(dict.ability, heroFlag);
+  }
+  const c = new Card(data, player);
+  c._icedHero = heroFlag;
+  return c;
+}
+
 //      Get Image paths
 function iconURL(name, ext = "png") {
   const blobUrl = getTexturePackBlob("icons/" + name, ext);
@@ -8939,6 +9336,7 @@ function iconURL(name, ext = "png") {
   return imgURL("icons/" + name, ext);
 }
 function largeURL(name, ext = "jpg") {
+  name = filenameBase(name); // "?iced=.." state is ignored by image lookup
   // There is a bug and idk it source sooo:
   if (
     `${name.split("_")[1]}${name.split("_")[2]}`.replace("2", "") ===
@@ -8968,6 +9366,7 @@ function largeURL(name, ext = "jpg") {
   return `${a}${imgURL("lg/" + name, ext)}`;
 }
 function smallURL(name, ext = "jpg") {
+  name = filenameBase(name); // "?iced=.." state is ignored by image lookup
   // There is a bug and idk it source sooo:
   if (
     `${name.split("_")[1]}${name.split("_")[2]}`.replace("2", "") ===

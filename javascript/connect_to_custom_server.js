@@ -202,6 +202,11 @@ const IGNORE_PATTERNS = [
   "CHAT_MUTE_STORAGE_KEY",
   "chatInputPlaceholder",
   "chatMuteTimer",
+
+  "iceshock_pick_out",
+  "iceshock_pick_in",
+  "iceshock_playing_card",
+  "iceshock_conf",
 ];
 const LOG_PREFIX = "[CUSTOM_SERVER]";
 

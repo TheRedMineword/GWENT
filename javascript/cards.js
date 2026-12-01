@@ -2532,7 +2532,7 @@ var card_dict_base = [
     count: "1",
   },
   {
-    name: "Dopler",
+    name: "Doppler",
     id: "1016",
     deck: "neutral",
     row: "siege",
@@ -2542,7 +2542,7 @@ var card_dict_base = [
     count: "2",
   },
   {
-    name: "Dopler Revealed",
+    name: "Doppler Revealed",
     id: "1017",
     deck: "neutral",
     row: "ranged",

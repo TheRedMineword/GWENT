@@ -8,6 +8,31 @@ function findAvengerTarget(cardName) {
   }
   return ret;
 }
+function iceshockCalcSteal(base, conf) {
+  base = Number(base);
+  const min = Number(conf.victim_min_power);
+  if (!(base > min)) return { stolen: 0, out: base };
+  const raw = base * (Number(conf.steal_percent) / 100);
+  let stolen = conf.round === "floor" ? Math.floor(raw) : Math.ceil(raw);
+  let out = base - stolen;
+  if (out < min) out = min;
+  stolen = Math.max(0, base - out);
+  return { stolen, out };
+}
+function createAvengerSpawn(card, kind) {
+  const targetData = findAvengerTarget(
+    kind === "dop" ? "card.filename" : filenameBase(card.filename),
+  );
+  if (!targetData) return null;
+  let bdf = new Card(targetData, card.holder);
+  bdf.removed.push(() =>
+    setTimeout(() => bdf.holder.grave.removeCard(bdf), 1001),
+  );
+  var row_is = deepClone(targetData.row);
+  if (row_is === "agile") row_is = "close";
+  else if (row_is === "all") row_is = "ranged";
+  return { bdf, row_is, targetData };
+}
 function pickPercentage(cards, percentage) {
   const shuffled = [...cards];
 
@@ -73,7 +98,37 @@ function waitForMedicRevive() {
     check();
   });
 }
-
+function iceshockCandidates(card, conf) {
+  const cands = [];
+  for (const r of board.row) {
+    r.cards.forEach((c, idx) => {
+      if (c === card || c.isSpecial() || c.isDecoyMath) return;
+      if (!(c.hero || c.isUnit())) return;
+      if (c.hero) {
+        if (!conf.hero_target) return;
+      } else if (iceshockCalcSteal(c.basePower, conf).stolen <= 0) return;
+      cands.push({
+        c,
+        r,
+        idx,
+        key: `${c.holder.ThatPlayerId}|${r.id}|${filenameBase(c.filename)}|${idx}`,
+      });
+    });
+  }
+  cands.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  return cands;
+}
+function iceshockRandomFallback(card, cands) {
+  const seed = utf8ToBase64(
+    `iceshock${gameID}${turncount}${card.holder.ThatPlayerId}${card.filename}`,
+  );
+  const pick = shuffleSeeded(
+    cands.map((x) => x.key),
+    seed,
+    "ICESHOCK TARGET",
+  ).array[0];
+  return cands.find((x) => x.key === pick) ?? cands[0];
+}
 loadingscreenupdate(`Preparing ability_dict`);
 
 var ability_dict = {
@@ -716,7 +771,7 @@ var ability_dict = {
 
       // Create REAL spawned copy
       let cardData = Object.values(card_dict).find(
-        (c) => c.filename === picked.filename,
+        (c) => c.filename === filenameBase(picked.filename),
       );
 
       if (!cardData) return;
@@ -769,7 +824,7 @@ var ability_dict = {
 
       // Create REAL spawned copy
       let cardData = Object.values(card_dict).find(
-        (c) => c.filename === picked.filename,
+        (c) => c.filename === filenameBase(picked.filename),
       );
 
       if (!cardData) return;
@@ -798,7 +853,7 @@ var ability_dict = {
     description: "",
     placed: async (card, row) => {
       var player = card.holder;
-      var potion = viper_potions_defs[card.filename];
+      var potion = viper_potions_defs[filenameBase(card.filename)];
       if (!potion) {
         console.error("NO POTION DEF", card.filename);
       } else {
@@ -938,7 +993,7 @@ var ability_dict = {
 
       // Create REAL spawned copy
       let cardData = Object.values(card_dict).find(
-        (c) => c.filename === picked.filename,
+        (c) => c.filename === filenameBase(picked.filename),
       );
 
       if (!cardData) return;
@@ -1049,7 +1104,7 @@ var ability_dict = {
 
       // Create REAL spawned copy
       let cardData = Object.values(card_dict).find(
-        (c) => c.filename === picked.filename,
+        (c) => c.filename === filenameBase(picked.filename),
       );
 
       if (!cardData) return;
@@ -1095,7 +1150,6 @@ var ability_dict = {
 
           // syndicate = all factions allowed (ignore faction filter)
           if (enemyFaction === "syndicate") {
-            console.log("[DOPLER WARN] IS SINDICATE");
             return (
               c.deck !== "neutral" &&
               Object.keys(syndicate_faction_clone).includes(c.deck) &&
@@ -1108,7 +1162,6 @@ var ability_dict = {
             );
           } else {
             // normal faction filtering
-            console.log("[DOPLER WARN] IS NOT SINDICATE");
             return (
               c.deck === enemyFaction &&
               !isNaN(strength) &&
@@ -1120,6 +1173,13 @@ var ability_dict = {
             );
           }
         });
+
+        console.log(
+          "[DOPLER] mode:",
+          enemyFaction === "syndicate" ? "syndicate" : "faction",
+          "candidates:",
+          filteredCards.length,
+        );
 
         // ====================================
         // FALLBACK
@@ -1169,10 +1229,10 @@ var ability_dict = {
         let fakeData = structuredClone(picked);
 
         // keep Dopler identity
-        fakeData.name = "Dopler";
+        fakeData.name = "Doppler";
 
         // keep copied artwork
-        fakeData.filename = picked.filename;
+        fakeData.filename = filenameBase(picked.filename);
 
         // hero + avenger
         fakeData.ability = "hero dopavenger";
@@ -1190,7 +1250,16 @@ var ability_dict = {
         // REMOVE ORIGINAL FOREVER
         // ====================================
 
-        if (row) row.removeCard(card);
+        const targetRowName = picked.row === "all" ? "ranged" : picked.row;
+        if (row) {
+          const dstRow = board.getRow(
+            spawned,
+            targetRowName,
+            card.holder.opponent(),
+          );
+          await CardFlipFx.doplerMorph(card, row, dstRow);
+          row.removeCard(card);
+        }
 
         // completely erase card
         card.removed = [];
@@ -1202,7 +1271,11 @@ var ability_dict = {
         // SPAWN COPY ON ENEMY FIELD
         // ====================================
 
-        await board.addCardToRow(spawned, picked.row, card.holder.opponent());
+        await board.addCardToRow(
+          spawned,
+          targetRowName,
+          card.holder.opponent(),
+        );
 
         await spawned.animate("dopavenger");
         if (card.holder.ThatPlayerId !== player_me.ThatPlayerId) {
@@ -1225,7 +1298,7 @@ var ability_dict = {
         card.animate("muster2");
         console.log("[REINFORCE] running for:", card.name);
 
-        const targets = findReinforceTargets(card.filename);
+        const targets = findReinforceTargets(filenameBase(card.filename));
 
         if (!targets || targets.length === 0) {
           console.warn("[REINFORCE] No reinforce targets for:", card.name);
@@ -1525,6 +1598,72 @@ var ability_dict = {
     description: "",
     placed: async (card) => await card.animate("morale"),
   },
+  iceshock: {
+    name: "Ice Shock",
+    description:
+      "Lets you pick another unit on the board and steal part of its base power, permanently (a shocked unit never drops below a minimum). A shocked hero first loses its hero status, and Ice Shock becomes a -4 hero instead; later shocks steal power normally.",
+    placed: async (card) => {
+      try {
+        const conf = iceshock_conf;
+        const cands = iceshockCandidates(card, conf);
+        if (cands.length === 0) return;
+
+        let target = null;
+
+        if (card.holder.controller instanceof ControllerOpponent) {
+          const pick = iceshock_pick_in;
+          iceshock_pick_in = null;
+          if (pick) target = cands.find((x) => x.key === pick.key);
+          if (!target) target = iceshockRandomFallback(card, cands);
+        } else {
+          const direct = iceshock_playing_card === card;
+          if (conf.user_pick && direct) {
+            let picked = null;
+            try {
+              picked = await ui.pickBoardCard(
+                cands.map((x) => x.c),
+                conf.pick_title,
+              );
+            } catch (err) {
+              console.log("[ICESHOCK] board pick failed, using random", err);
+            }
+            const wrapper = { card: picked };
+            target = cands.find((x) => x.c === wrapper.card);
+          }
+          if (!target) target = iceshockRandomFallback(card, cands);
+          if (direct) {
+            iceshock_pick_out = {
+              key: target.key,
+              index: target.idx,
+              filename: target.c.filename,
+              row: target.r.id,
+            };
+          }
+        }
+        const victim = target.c;
+
+        await Promise.all([
+          victim.animate(conf.anim_victim),
+          card.animate(conf.anim_self),
+        ]);
+
+        if (victim.hero) {
+          victim.setIcedBase(victim.basePower, false);
+          card.setIcedBase(conf.hero_thief_power, true);
+        } else {
+          const { stolen, out } = iceshockCalcSteal(victim.basePower, conf);
+          victim.setIcedBase(out);
+          card.setIcedBase(card.basePower + stolen);
+        }
+        target.r.updateScore();
+        const own = board.row.find((r) => r.cards.includes(card));
+        if (own) own.updateScore();
+      } catch (e) {
+        console.log("[ICESHOCK ERROR]", e);
+      }
+    },
+    weight: () => 30,
+  },
   powergain: {
     name: "",
     description: "", //powergain.desc,
@@ -1578,39 +1717,14 @@ var ability_dict = {
     description: "",
     removed: async (card) => {
       try {
-        console.log("Avenger script running");
-
-        const targetData = findAvengerTarget(card.filename);
-
-        if (!targetData) {
+        const spawn = card._avengerSpawn || createAvengerSpawn(card, "");
+        card._avengerSpawn = null;
+        if (!spawn) {
           console.warn("No avenger target found for:", card.name);
           return;
         }
-
-        let bdf = new Card(targetData, card.holder);
-        console.log("AVENGER bdf/target data", bdf, targetData);
-
-        bdf.removed.push(() =>
-          setTimeout(() => bdf.holder.grave.removeCard(bdf), 1001),
-        );
-        var row_is = deepClone(targetData.row);
-        if (row_is === "agile") {
-          row_is = "close";
-        } else if (row_is === "all") {
-          row_is = "ranged";
-        }
-        console.log(
-          "spawn avenger using: ",
-          bdf,
-          row_is,
-          card.holder,
-          " row from: ",
-          targetData.row,
-          "target: ",
-          targetData,
-        );
-        await board.addCardToRow(bdf, row_is, card.holder);
-        await bdf.animate("avenger_spawn_creature");
+        await board.addCardToRow(spawn.bdf, spawn.row_is, card.holder);
+        await spawn.bdf.animate("avenger_spawn_creature");
       } catch (e) {
         console.log(e);
       }
@@ -1622,24 +1736,14 @@ var ability_dict = {
     description: "",
     removed: async (card) => {
       try {
-        console.log("Avenger script running");
-
-        const targetData = findAvengerTarget("card.filename");
-
-        if (!targetData) {
+        const spawn = card._avengerSpawn || createAvengerSpawn(card, "dop");
+        card._avengerSpawn = null;
+        if (!spawn) {
           console.warn("No avenger target found for:", card.name);
           return;
         }
-
-        let bdf = new Card(targetData, card.holder);
-        console.log("AVENGER bdf/target data", bdf, targetData);
-
-        bdf.removed.push(() =>
-          setTimeout(() => bdf.holder.grave.removeCard(bdf), 1001),
-        );
-
-        await board.addCardToRow(bdf, targetData.row, card.holder);
-        await bdf.animate("dopler_spawn_creature");
+        await board.addCardToRow(spawn.bdf, spawn.row_is, card.holder);
+        await spawn.bdf.animate("dopler_spawn_creature");
       } catch (e) {
         console.log(e);
       }
@@ -1668,7 +1772,7 @@ var ability_dict = {
       try {
         console.log("kambi");
 
-        const targetData = findAvengerTarget(card.filename);
+        const targetData = findAvengerTarget(filenameBase(card.filename));
 
         if (!targetData) {
           console.warn("No avenger target found for:", card.name);
@@ -2020,7 +2124,7 @@ var ability_dict = {
 
         // create a fresh copy
         const cardData = Object.values(card_dict).find(
-          (cd) => cd.filename === sourceCard.filename,
+          (cd) => cd.filename === filenameBase(sourceCard.filename),
         );
 
         if (!cardData) return;
@@ -2178,7 +2282,7 @@ var ability_dict = {
       // CREATE COPY
       // =========================
       let copiedData = Object.values(card_dict).find(
-        (cd) => cd.filename === wrapper.card.filename,
+        (cd) => cd.filename === filenameBase(wrapper.card.filename),
       );
 
       if (!copiedData) {
@@ -2616,7 +2720,7 @@ var ability_dict = {
       // =========================
 
       let cardData = Object.values(card_dict).find(
-        (cd) => cd.filename === wrapper.card.filename,
+        (cd) => cd.filename === filenameBase(wrapper.card.filename),
       );
 
       if (!cardData) {
@@ -2745,7 +2849,7 @@ var ability_dict = {
       // Give the copied cards.
       for (const cz of meRes) {
         var cardData_c = Object.values(card_dict).find(
-          (c) => c.filename === cz.filename,
+          (c) => c.filename === filenameBase(cz.filename),
         );
         var cc = new Card(cardData_c, player_me);
         await addCardWithSpawnFlip(player_me.hand, cc);

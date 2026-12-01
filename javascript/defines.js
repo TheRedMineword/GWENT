@@ -13,6 +13,9 @@ let _debug_volume = 50;
 let videoMapLyrics = {};
 // Shared queue for medic cards, do not modify!!
 let medicrevivethat = [];
+let iceshock_pick_out = null;
+let iceshock_pick_in = null;
+let iceshock_playing_card = null;
 let returntocustomizationatmatchend = false;
 let uselegacyendscreen = false;
 let custom_updater = false;
@@ -164,6 +167,18 @@ let powergain = {
   // desc: null,
 };
 //powergain.desc = `Card base power grows by ${powergain.ForEachCardGain} for each card in the row (${powergain.CountSelf ? "including itself" : "excluding itself"}). Card base power is not affected by weather, but its bonus power is reduced by ${Math.round((1 - powergain.WeatherDebuffPercent) * 100)}% under weather effects. Values are rounded ${powergain.Ceil ? "up" : "down"}.`;
+
+let iceshock_conf = {
+  anim_victim: "debuff",
+  anim_self: "powergain",
+  user_pick: true,
+  pick_title: "Pick a unit to Ice Shock",
+  hero_target: true,
+  hero_thief_power: -4,
+  steal_percent: 50,
+  round: "ceil", // "ceil" | "floor"
+  victim_min_power: 1, // shocked card base power never drops below this
+};
 
 let axii = {
   IfBasePowerUnder: 5,
@@ -1501,6 +1516,30 @@ let CARD_FLIP_CONFIG = {
     flipMs: 380,
     waitForArrivalMs: 1000,
   },
+  spin: {
+    use: true,
+    flipMs: 800,
+    holdMs: 120,
+    abilities: [
+      "powergain",
+      "witcherschool",
+      "magicthegathering",
+      "tgc_portal",
+    ],
+    icedCards: true,
+    others: {
+      use: true,
+      horn: true,
+      morale: true,
+      bond: true,
+      weather: true,
+      any: true,
+    },
+  },
+  avenger: {
+    use: true,
+    flipMs: 380,
+  },
 };
 
 let coin_cnfg = {
@@ -1611,6 +1650,8 @@ let ThisDef = {
     ),
 
     powergain: deepClone(powergain),
+
+    iceshock_conf: deepClone(iceshock_conf),
 
     axii: deepClone(axii),
 

@@ -27,6 +27,30 @@
         "flipDelayMs": 150,
         "flipMs": 380,
         "waitForArrivalMs": 1000
+      },
+      "spin": {
+        "use": true,
+        "flipMs": 800,
+        "holdMs": 120,
+        "abilities": [
+          "powergain",
+          "witcherschool",
+          "magicthegathering",
+          "tgc_portal"
+        ],
+        "icedCards": true,
+        "others": {
+          "use": true,
+          "horn": true,
+          "morale": true,
+          "bond": true,
+          "weather": true,
+          "any": true
+        }
+      },
+      "avenger": {
+        "use": true,
+        "flipMs": 380
       }
     },
     "allowdiscordintegration": true,
@@ -141,6 +165,17 @@
       "CountSelf": false,
       "WeatherDebuffPercent": 0.25,
       "Ceil": false
+    },
+    "iceshock_conf": {
+      "anim_victim": "debuff",
+      "anim_self": "powergain",
+      "user_pick": true,
+      "pick_title": "Pick a unit to Ice Shock",
+      "hero_target": true,
+      "hero_thief_power": -4,
+      "steal_percent": 50,
+      "round": "ceil",
+      "victim_min_power": 1
     },
     "axii": {
       "IfBasePowerUnder": 5,
@@ -7114,7 +7149,7 @@
         "count": "1"
       },
       {
-        "name": "Dopler",
+        "name": "Doppler",
         "id": "1016",
         "deck": "neutral",
         "row": "siege",
@@ -7124,7 +7159,7 @@
         "count": "2"
       },
       {
-        "name": "Dopler Revealed",
+        "name": "Doppler Revealed",
         "id": "1017",
         "deck": "neutral",
         "row": "ranged",
@@ -8605,6 +8640,10 @@
         "name": "",
         "description": ""
       },
+      "iceshock": {
+        "name": "Ice Shock",
+        "description": "Lets you pick another unit on the board and steal part of its base power, permanently (a shocked unit never drops below a minimum). A shocked hero first loses its hero status, and Ice Shock becomes a -4 hero instead; later shocks steal power normally."
+      },
       "powergain": {
         "name": "",
         "description": ""
@@ -8754,9 +8793,9 @@
         "description": ""
       }
     },
-    "audio_yt_vid_soundtrack": "M0sflDPa9zY",
+    "audio_yt_vid_soundtrack": "2Isa4ugEbZI",
     "audio_yt_vid_soundtrack_volume": 90,
-    "tavern_yt_vid": "8o-JI8VRyKo",
+    "tavern_yt_vid": "yu197hlNWK0",
     "tavern_yt_volume": 90
   },
   "texture_pack_url": null

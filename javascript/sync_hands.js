@@ -58,13 +58,15 @@ function fasthash(str) {
 
 function deserializeCards(rawCards, player) {
   return rawCards.map((raw) => {
-    const source = card_dict.find((c) => c.filename === raw.filename);
+    const card = cardFromFilename(raw.filename, player);
 
-    if (!source) {
-      throw new Error(`Unknown card ${raw.filename}`);
+    if (!card) {
+      throw new Error(
+        `Unknown card ${raw.filename} (base: ${filenameBase(raw.filename)})`,
+      );
     }
 
-    return new Card(source, player);
+    return card;
   });
 }
 
