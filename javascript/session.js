@@ -22,9 +22,6 @@ let createdSessionId = null;
 let joinedSessionId = null;
 let ThisSessionId = null;
 
-// --------------------
-// SOCKET EVENTS
-// --------------------
 const custom_url = isElectronLauncher
   ? domain
   : isLocalhost
@@ -59,19 +56,9 @@ socket.onclose = () => {
   showBrickScreen();
 };
 
-// --------------------
-// BUTTON ACTIONS
-// --------------------
 btnCreateElem.addEventListener("click", createGame);
 btnCancelElem.addEventListener("click", cancelSession);
-
-// NOTE: join button is handled in your main script via prompt()
-// so we DO NOT attach another listener here
-
-// --------------------
-// FUNCTIONS
-// --------------------
-function askForSessionMode() {
+-function askForSessionMode() {
   return new Promise((resolve) => {
     const overlay = document.createElement("div");
     Object.assign(overlay.style, {
@@ -171,7 +158,7 @@ function askForSessionMode() {
 
     create.focus();
   });
-}
+};
 
 function askForCustomConfig() {
   return new Promise((resolve) => {
