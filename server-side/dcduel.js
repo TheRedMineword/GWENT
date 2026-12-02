@@ -23,6 +23,9 @@ function dmEnabled() {
     String(process.env.DUEL_DM_STALEMATE).toLowerCase() !== 'false';
 }      // wait this long for the 2nd matchResult
 const KEEP_FINISHED_MS = 60 * 60 * 1000;
+// a duel whose lobby is full but that never reported a result is dropped after this long
+const MATCHED_STALE_MS = 3 * 60 * 60 * 1000;
+const SWEEP_EVERY_MS = 60 * 1000;
 
 let deps = {
   getSessions: () => ({}),
@@ -168,7 +171,7 @@ function release(d) {
   }
 }
 
-function finish(d, status, winnerSlot, reason) {
+function finish(d, status, winnerSlot, reason, opts) {
   if (d.result) return;
   clearTimeout(d.timer);
   clearTimeout(d.graceTimer);
@@ -181,7 +184,8 @@ function finish(d, status, winnerSlot, reason) {
   };
   release(d);
 
-  if (status === 'expired' && dmEnabled()) {
+  const quiet = !!(opts && opts.quiet); // late clean-up: don't DM about a duel that ended long ago
+  if (status === 'expired' && !quiet && dmEnabled()) {
     for (let i = 0; i < 2; i++) {
       const me = d.players[i], op = d.players[1 - i];
       let why;
@@ -224,11 +228,34 @@ function finish(d, status, winnerSlot, reason) {
   setTimeout(() => duels.delete(d.id), KEEP_FINISHED_MS).unref?.();
 }
 
-function expire(d) {
+function expire(d, opts) {
   if (d.result) return;
   if (d.matched) return; // both are in the lobby, the deadline no longer applies
-  finish(d, 'expired', null, 'not_everyone_arrived_in_time');
+  finish(d, 'expired', null, 'not_everyone_arrived_in_time', opts);
 }
+
+// Safety net for duels whose timer never ended them (lost timer, or a matched
+// lobby that never reported). Returns true if the duel was closed.
+function reapStale(d, now = Date.now()) {
+  if (!d || d.result) return false;
+  if (!d.matched && now > d.expiresAt) {
+    expire(d, { quiet: now - d.expiresAt > 5000 });
+  } else if (d.matched && now - (d.matchedAt || d.createdAt) > MATCHED_STALE_MS) {
+    finish(d, 'abandoned', null, 'stale', { quiet: true });
+  }
+  return !!d.result;
+}
+
+function sweep() {
+  const now = Date.now();
+  for (const d of duels.values()) reapStale(d, now);
+  // drop active-user entries that point at a duel that no longer exists / is over
+  for (const [uid, id] of activeByDiscord) {
+    const d = duels.get(id);
+    if (!d || d.result) activeByDiscord.delete(uid);
+  }
+}
+setInterval(sweep, SWEEP_EVERY_MS).unref?.();
 
 // ------------------------------ HTTP API -----------------------------------
 
@@ -248,9 +275,15 @@ router.post('/create', (req, res) => {
   if (hostSlot < 0) return res.status(400).json({ ok: false, error: 'host must be 1, 2 or one of the discord ids' });
 
   for (const id of ids) {
-    if (activeByDiscord.has(id)) {
-      return res.status(409).json({ ok: false, error: 'user already has an active duel', user: id });
-    }
+    const activeId = activeByDiscord.get(id);
+    if (!activeId) continue;
+    const old = duels.get(activeId);
+    // an overdue / dead duel must never block a new one
+    if (!old || old.result || reapStale(old)) { activeByDiscord.delete(id); continue; }
+    return res.status(409).json({
+      ok: false, error: 'user already has an active duel', user: id,
+      duel: old.id, expiresAt: old.expiresAt,
+    });
   }
 
   let dur = Number(src.duration);
@@ -318,6 +351,7 @@ router.post('/summon', (req, res) => {
   if (!isDiscordId(uid)) return res.status(400).json({ ok: false, error: 'userid must be a discord id' });
 
   const d = duels.get(src.duel ? String(src.duel) : activeByDiscord.get(uid));
+  if (d) reapStale(d);
   if (!d || d.result) return res.status(404).json({ ok: false, status: 'no_duel' });
   const slot = d.players.findIndex((p) => p.discordId === uid);
   if (slot < 0) return res.status(400).json({ ok: false, error: 'user is not part of this duel' });
@@ -433,6 +467,7 @@ function tryJoinGuest(d) {
 
   if (s.players.length === 2) {
     d.matched = true;
+    d.matchedAt = Date.now();
     d.state = 'matched';
     clearTimeout(d.timer);
     logEv(d, 'guest_joined');
