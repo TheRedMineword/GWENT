@@ -869,6 +869,7 @@ const expected_webscoket_communication_version = 5;
     "javascript/patchnotes.js",
     "javascript/sync_hands.js",
     "javascript/session.js",
+    "javascript/duel.js",
     "javascript/chat.js",
     "javascript/faction_ability_counter.js",
     "javascript/connect_to_custom_server.js",

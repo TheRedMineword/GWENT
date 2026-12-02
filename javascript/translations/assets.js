@@ -1,5 +1,6 @@
 let lang = navigator.language.split("-")[0];
 var lang_hash = new URLSearchParams(window.location.hash.slice(1)).get("lang");
+var __dcRaw = new URLSearchParams(window.location.hash.slice(1)).get("dc");
 if (lang_hash) {
   lang = lang_hash;
 } else {

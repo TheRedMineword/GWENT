@@ -761,6 +761,39 @@ ivald: "Ivald Evil-Eye",
 motheraurora: "AURORA"
   },
   ui: {
+    duel: {
+      title: "Discord-Duell",
+      hint: "Sind beim Ablauf des Timers nicht alle in der Lobby, gewinnt niemand (Patt).",
+      host: "Host",
+      guest: "Gast",
+      you: "du",
+      opponent: "Gegner",
+      in_lobby: "In der Lobby",
+      connected: "Verbunden",
+      waiting: "Warten…",
+      connecting: "Verbindung zum Server wird hergestellt",
+      creating_lobby: "Lobby wird erstellt",
+      wait_op: "Warten auf %s",
+      op_joining: "Gegner betritt die Lobby",
+      wait_host: "Warten auf Host %s",
+      wait_lobby: "Warten, bis der Host die Lobby erstellt",
+      joining: "Lobby wird betreten",
+      lobby_code: "Lobby-Code: %s",
+      matched: "Beide Spieler sind da! Wähle dein Deck und mach dich bereit.",
+      expired: "Die Zeit ist abgelaufen - Patt, niemand gewinnt.",
+      invalid: "Dieser Duell-Link ist nicht mehr gültig.",
+      ok: "OK",
+      log_claim: "Einladung wird an den Server gesendet",
+      log_start: "Duell-Einladung geöffnet",
+      log_summon: "Discord hat dich zu einem Duell eingeladen",
+      log: {
+        host_connected: "Host verbunden",
+        guest_connected: "Gast verbunden",
+        lobby_created: "Lobby erstellt",
+        guest_joined: "Gast hat die Lobby betreten",
+        matched: "Beide Spieler sind in der Lobby"
+      }
+    },
     elem: {
       "initial_redraw": {
         "txt": "Choose up to %s cards to redraw."

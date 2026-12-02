@@ -1922,6 +1922,39 @@
           "PanTwardowski": "Master Twardowski"
         },
         "ui": {
+          "duel": {
+            "title": "Discord Duel",
+            "hint": "If not everyone is in the lobby when the timer ends, nobody wins (stalemate).",
+            "host": "Host",
+            "guest": "Guest",
+            "you": "you",
+            "opponent": "opponent",
+            "in_lobby": "In lobby",
+            "connected": "Connected",
+            "waiting": "Waiting…",
+            "connecting": "Connecting to the server",
+            "creating_lobby": "Creating the lobby",
+            "wait_op": "Waiting for %s to arrive",
+            "op_joining": "Opponent is joining the lobby",
+            "wait_host": "Waiting for host %s to arrive",
+            "wait_lobby": "Waiting for the host to create the lobby",
+            "joining": "Joining the lobby",
+            "lobby_code": "Lobby code: %s",
+            "matched": "Both players are here! Pick your deck and get ready.",
+            "expired": "Time is up - stalemate, nobody wins.",
+            "invalid": "This duel link is no longer valid.",
+            "ok": "OK",
+            "log_claim": "Sending invite to the server",
+            "log_start": "Duel invite opened",
+            "log_summon": "Discord invited you to a duel",
+            "log": {
+              "host_connected": "Host connected",
+              "guest_connected": "Guest connected",
+              "lobby_created": "Lobby created",
+              "guest_joined": "Guest joined the lobby",
+              "matched": "Both players are in the lobby"
+            }
+          },
           "elem": {
             "initial_redraw": {
               "txt": "Choose up to %s cards to redraw."
@@ -3165,6 +3198,39 @@
           "PanTwardowski": "Master Twardowski"
         },
         "ui": {
+          "duel": {
+            "title": "Pojedynek z Discorda",
+            "hint": "Jeśli po upływie czasu nie wszyscy będą w lobby, nikt nie wygrywa (pat).",
+            "host": "Gospodarz",
+            "guest": "Gość",
+            "you": "ty",
+            "opponent": "przeciwnik",
+            "in_lobby": "W lobby",
+            "connected": "Połączono",
+            "waiting": "Oczekiwanie…",
+            "connecting": "Łączenie z serwerem",
+            "creating_lobby": "Tworzenie lobby",
+            "wait_op": "Oczekiwanie na gracza %s",
+            "op_joining": "Przeciwnik dołącza do lobby",
+            "wait_host": "Oczekiwanie na gospodarza %s",
+            "wait_lobby": "Oczekiwanie, aż gospodarz utworzy lobby",
+            "joining": "Dołączanie do lobby",
+            "lobby_code": "Kod lobby: %s",
+            "matched": "Obaj gracze są na miejscu! Wybierz talię i szykuj się do gry.",
+            "expired": "Czas minął - pat, nikt nie wygrywa.",
+            "invalid": "Ten link do pojedynku jest już nieważny.",
+            "ok": "OK",
+            "log_claim": "Wysyłanie zaproszenia do serwera",
+            "log_start": "Otwarto zaproszenie do pojedynku",
+            "log_summon": "Discord zaprosił cię do pojedynku",
+            "log": {
+              "host_connected": "Gospodarz połączył się",
+              "guest_connected": "Gość połączył się",
+              "lobby_created": "Utworzono lobby",
+              "guest_joined": "Gość dołączył do lobby",
+              "matched": "Obaj gracze są w lobby"
+            }
+          },
           "elem": {
             "initial_redraw": {
               "txt": "Wybierz do %s kart do przelosowania."
@@ -4467,6 +4533,39 @@
           "motheraurora": "AURORA"
         },
         "ui": {
+          "duel": {
+            "title": "Discord-Duell",
+            "hint": "Sind beim Ablauf des Timers nicht alle in der Lobby, gewinnt niemand (Patt).",
+            "host": "Host",
+            "guest": "Gast",
+            "you": "du",
+            "opponent": "Gegner",
+            "in_lobby": "In der Lobby",
+            "connected": "Verbunden",
+            "waiting": "Warten…",
+            "connecting": "Verbindung zum Server wird hergestellt",
+            "creating_lobby": "Lobby wird erstellt",
+            "wait_op": "Warten auf %s",
+            "op_joining": "Gegner betritt die Lobby",
+            "wait_host": "Warten auf Host %s",
+            "wait_lobby": "Warten, bis der Host die Lobby erstellt",
+            "joining": "Lobby wird betreten",
+            "lobby_code": "Lobby-Code: %s",
+            "matched": "Beide Spieler sind da! Wähle dein Deck und mach dich bereit.",
+            "expired": "Die Zeit ist abgelaufen - Patt, niemand gewinnt.",
+            "invalid": "Dieser Duell-Link ist nicht mehr gültig.",
+            "ok": "OK",
+            "log_claim": "Einladung wird an den Server gesendet",
+            "log_start": "Duell-Einladung geöffnet",
+            "log_summon": "Discord hat dich zu einem Duell eingeladen",
+            "log": {
+              "host_connected": "Host verbunden",
+              "guest_connected": "Gast verbunden",
+              "lobby_created": "Lobby erstellt",
+              "guest_joined": "Gast hat die Lobby betreten",
+              "matched": "Beide Spieler sind in der Lobby"
+            }
+          },
           "elem": {
             "initial_redraw": {
               "txt": "Choose up to %s cards to redraw."
@@ -8793,9 +8892,9 @@
         "description": ""
       }
     },
-    "audio_yt_vid_soundtrack": "2Isa4ugEbZI",
-    "audio_yt_vid_soundtrack_volume": 90,
-    "tavern_yt_vid": "yu197hlNWK0",
+    "audio_yt_vid_soundtrack": "FTsuevfvQ9w",
+    "audio_yt_vid_soundtrack_volume": 47,
+    "tavern_yt_vid": "8o-JI8VRyKo",
     "tavern_yt_volume": 90
   },
   "texture_pack_url": null

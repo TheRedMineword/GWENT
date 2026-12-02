@@ -764,6 +764,39 @@ PanTwardowski: "Master Twardowski", // Master Twardowski/Pan Twardowski; is a fa
                                   // Decided to call him here Master, but other trasnaltion are free to change it
   },
   ui: {
+    duel: {
+      title: "Discord Duel",
+      hint: "If not everyone is in the lobby when the timer ends, nobody wins (stalemate).",
+      host: "Host",
+      guest: "Guest",
+      you: "you",
+      opponent: "opponent",
+      in_lobby: "In lobby",
+      connected: "Connected",
+      waiting: "Waiting…",
+      connecting: "Connecting to the server",
+      creating_lobby: "Creating the lobby",
+      wait_op: "Waiting for %s to arrive",
+      op_joining: "Opponent is joining the lobby",
+      wait_host: "Waiting for host %s to arrive",
+      wait_lobby: "Waiting for the host to create the lobby",
+      joining: "Joining the lobby",
+      lobby_code: "Lobby code: %s",
+      matched: "Both players are here! Pick your deck and get ready.",
+      expired: "Time is up - stalemate, nobody wins.",
+      invalid: "This duel link is no longer valid.",
+      ok: "OK",
+      log_claim: "Sending invite to the server",
+      log_start: "Duel invite opened",
+      log_summon: "Discord invited you to a duel",
+      log: {
+        host_connected: "Host connected",
+        guest_connected: "Guest connected",
+        lobby_created: "Lobby created",
+        guest_joined: "Guest joined the lobby",
+        matched: "Both players are in the lobby"
+      }
+    },
     elem: {
       "initial_redraw": {
         "txt": "Choose up to %s cards to redraw."

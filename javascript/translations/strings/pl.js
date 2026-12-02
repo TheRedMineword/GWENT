@@ -859,6 +859,39 @@ TheWitchers: "W<color=#e91e23>•</color>i<color=#02b2e7>•</color>e<color=#fab
 PanTwardowski: "Master Twardowski"
   },
   ui: {
+    duel: {
+      title: "Pojedynek z Discorda",
+      hint: "Jeśli po upływie czasu nie wszyscy będą w lobby, nikt nie wygrywa (pat).",
+      host: "Gospodarz",
+      guest: "Gość",
+      you: "ty",
+      opponent: "przeciwnik",
+      in_lobby: "W lobby",
+      connected: "Połączono",
+      waiting: "Oczekiwanie…",
+      connecting: "Łączenie z serwerem",
+      creating_lobby: "Tworzenie lobby",
+      wait_op: "Oczekiwanie na gracza %s",
+      op_joining: "Przeciwnik dołącza do lobby",
+      wait_host: "Oczekiwanie na gospodarza %s",
+      wait_lobby: "Oczekiwanie, aż gospodarz utworzy lobby",
+      joining: "Dołączanie do lobby",
+      lobby_code: "Kod lobby: %s",
+      matched: "Obaj gracze są na miejscu! Wybierz talię i szykuj się do gry.",
+      expired: "Czas minął - pat, nikt nie wygrywa.",
+      invalid: "Ten link do pojedynku jest już nieważny.",
+      ok: "OK",
+      log_claim: "Wysyłanie zaproszenia do serwera",
+      log_start: "Otwarto zaproszenie do pojedynku",
+      log_summon: "Discord zaprosił cię do pojedynku",
+      log: {
+        host_connected: "Gospodarz połączył się",
+        guest_connected: "Gość połączył się",
+        lobby_created: "Utworzono lobby",
+        guest_joined: "Gość dołączył do lobby",
+        matched: "Obaj gracze są w lobby"
+      }
+    },
     elem: {
       initial_redraw: {
         "txt": "Wybierz do %s kart do przelosowania."

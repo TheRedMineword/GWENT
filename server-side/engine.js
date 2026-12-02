@@ -97,6 +97,7 @@ require("dotenv").config();
 const dcBotEnabled =
   String(process.env.dc_bot_integration_use).toLowerCase() === "true";
 const dcapi = dcBotEnabled ? require("./dcapi") : null;
+const dcduel = require("./dcduel");
 
 // All routes/middleware for this run live on their own Router so stop()
 // can unmount the whole batch in one shot instead of leaking onto `app`.
@@ -1722,6 +1723,22 @@ if (dcapi) {
     .then(() => console.log("[dcapi] Discord bet integration ready"))
     .catch((e) => console.error("[dcapi] init failed", e));
 }
+dcduel.init({
+  getSessions: () => sessions,
+  getJoinIndex: () => joinIndex,
+  getPlayerSockets: () => playerSockets,
+  send: comp_and_send,
+  // reuse the normal join code path for the guest
+  joinSession: (ws, code) => handleMessage(ws, { type: "joinSession", sessionId: code }),
+  dropSession: (sessionId) => {
+    const s = sessions[sessionId];
+    if (!s) return;
+    s.players.forEach((p) => { p.sessionId = null; });
+    try { delete joinIndex[s.joinCode]; } catch (e) {}
+    delete sessions[sessionId];
+  },
+});
+router.use("/api/duel", express.json({ limit: "8kb" }), dcduel.router);
 router.get("*", (_, res) => {
   res.sendFile(path.join(__dirname, "../index.html"));
 });
@@ -2853,6 +2870,7 @@ function handleMessage(ws, data) {
     if (data.type === "ping") {
       console.log(`|| Sombody pinged server!!!`);
     }
+    if (data.type === "duelClaim") { dcduel.onClaim(ws, data); return; }
     if (data.type === "createSession") {
       const lock = getLobbyLock();
       if (lock.locked) {
@@ -2865,7 +2883,15 @@ function handleMessage(ws, data) {
         });
         return;
       }
-      const conf = data.custom_server?.active ? data.custom_server.conf : null;
+      let duelCtx = null;
+      if (data.duel_ticket) {
+        duelCtx = dcduel.canCreate(ws, data.duel_ticket);
+        if (!duelCtx) {
+          comp_and_send(ws, { type: "duelEnd", status: "invalid", reason: "cannot_create", reset: true });
+          return;
+        }
+      }
+      const conf = !duelCtx && data.custom_server?.active ? data.custom_server.conf : null;
 
       const sessionId = compressString(
         `Ip:${ip_censor}-PlayerId:${ws.playerId}(${country_code})-Risk:${riskinfo}-IsCustom:${!!conf}\nRandomstring:${generateCode()}`,
@@ -2887,6 +2913,7 @@ function handleMessage(ws, data) {
 
       joinIndex[joinCode] = sessionId;
       ws.sessionId = sessionId;
+      if (duelCtx) sessions[sessionId].duelId = duelCtx.id;
 
       comp_and_send(
         ws,
@@ -2897,11 +2924,13 @@ function handleMessage(ws, data) {
           custom: !!sessions[sessionId].custom?.active,
         }),
       );
+      if (duelCtx) dcduel.onHostCreated(ws, duelCtx, sessionId, joinCode);
     }
 
     if (data.type === "cancelSession") {
       const sessionId = data.code;
       if (!sessions[sessionId]) return;
+      dcduel.onSessionGone(ws);
 
       console.log("Try notify all remaining players");
       sessions[ws.sessionId].players.forEach((player) => {
@@ -2935,6 +2964,7 @@ function handleMessage(ws, data) {
     if (data.type === "leaveSession") {
       const sessionId = data.code;
       if (!sessions[sessionId]) return;
+      dcduel.onSessionGone(ws);
 
       console.log(`|| Player ${ws.playerId} left Session ${sessionId}`);
       if (dcapi) {
@@ -2992,6 +3022,11 @@ function handleMessage(ws, data) {
       }
 
       const session = sessions[sessionId];
+
+      if (session.duelId && !dcduel.allowJoin(ws, session)) {
+        comp_and_send(ws, JSON.stringify({ type: "sessionFull" }));
+        return;
+      }
 
       if (session.players.length >= 2) {
         comp_and_send(
@@ -3114,6 +3149,8 @@ if (data.type === "headlesschicken__softlock") {
   return;
 }
 
+if (data.type === "matchResult") dcduel.onMatchResult(ws, data);
+
 if (data.type === "matchResult" && dcapi) {
   try {
     dcapi.onMatchResult(ws, data);
@@ -3151,6 +3188,7 @@ if (data.type === "discord_dm_me") {
 // onDisconnect hook, i.e. only after the reconnect grace period ended (or the client left with code 4000).
 function cleanupPlayer(ws) {
     clearInterval(ws.heartbeatInterval);
+    dcduel.onDisconnect(ws);
     if (dcapi) {
       dcapi
         .onDisconnect(ws)

@@ -58,7 +58,7 @@ socket.onclose = () => {
 
 btnCreateElem.addEventListener("click", createGame);
 btnCancelElem.addEventListener("click", cancelSession);
--function askForSessionMode() {
+function askForSessionMode() {
   return new Promise((resolve) => {
     const overlay = document.createElement("div");
     Object.assign(overlay.style, {
@@ -158,7 +158,7 @@ btnCancelElem.addEventListener("click", cancelSession);
 
     create.focus();
   });
-};
+}
 
 function askForCustomConfig() {
   return new Promise((resolve) => {
@@ -422,7 +422,7 @@ function askForPlayerName() {
   });
 }
 
-async function createGame() {
+async function createGame(opts = {}) {
   btnCreateElem.classList.add("hidden");
   btnJoinElem.classList.add("hidden");
 
@@ -431,7 +431,8 @@ async function createGame() {
 
   btnCancelElem.classList.remove("hidden");
 
-  const mode = await askForSessionMode();
+  const mode =
+    opts && opts.duelTicket ? { type: "create" } : await askForSessionMode();
 
   if (!mode) return;
 
@@ -442,10 +443,15 @@ async function createGame() {
       JSON.stringify({
         type: "createSession",
         custom_server: { active: false },
+        duel_ticket: (opts && opts.duelTicket) || undefined,
       }),
     );
     isconnectedtosession = true;
-    player_ssettings_allow(true, true, false);
+    player_ssettings_allow(
+      ...(window.__dcDuel?.active
+        ? [false, false, false]
+        : [true, true, false]),
+    );
   }
 
   if (mode.type === "custom") {
@@ -466,7 +472,11 @@ async function createGame() {
       }),
     );
     isconnectedtosession = true;
-    player_ssettings_allow(true, true, false);
+    player_ssettings_allow(
+      ...(window.__dcDuel?.active
+        ? [false, false, false]
+        : [true, true, false]),
+    );
   }
 }
 
@@ -671,7 +681,9 @@ socket.addEventListener("message", async (event) => {
           `${custom_url}api/custom_sync?session=${encodeURIComponent(ThisSessionId)}`,
         );
       }
-      var user_name = await askForPlayerName();
+      var user_name = window.__dcDuel?.active
+        ? window.__dcDuel.me.name
+        : await askForPlayerName();
       YourNameNOW();
       if (user_name === "ThatCoolUsername") {
         warn_screen(
@@ -706,7 +718,11 @@ socket.addEventListener("message", async (event) => {
       joinedSessionId = data.code;
       ThisSessionId = data.id;
       isconnectedtosession = true;
-      player_ssettings_allow(true, true, false);
+      player_ssettings_allow(
+        ...(window.__dcDuel?.active
+          ? [false, false, false]
+          : [true, true, false]),
+      );
       showTooltip(getUiStrng("session_joined").replace("%s", data.id));
       YourNameNOW();
       if (data.custom === true) {
@@ -728,7 +744,9 @@ socket.addEventListener("message", async (event) => {
       console.log(`[SD] Session joined data ${data.code}/${data.id}`);
       var decodedsession = await decompressBase64(data.id);
       console.log(`[SD] Session joined data raw: ${decodedsession}`);
-      var user_name = await askForPlayerName();
+      var user_name = window.__dcDuel?.active
+        ? window.__dcDuel.me.name
+        : await askForPlayerName();
       YourNameNOW();
       if (user_name === "ThatCoolUsername") {
         warn_screen(
@@ -767,7 +785,7 @@ socket.addEventListener("message", async (event) => {
     case "MyName":
       if (data?.a ?? true) {
         console.log("Nice to meet you ", data.is);
-        if (data.is !== "$$valexample$$") {
+        if (data.is !== "$$valexample$$" && !window.__dcDuel?.active) {
           players.op = data.is;
         }
         await sleep(1200);
@@ -1119,9 +1137,19 @@ function set_pfp(side, id, opts = {}) {
   const el = document.querySelector(`#stats-${side} .profile-img`);
   if (!el) return false;
 
-  const entry =
-    id == null ? null : pfp_list.find((p) => String(p.id) === String(id));
-  const url = entry ? safe_css_url(entry.url) : null;
+  let pid = null,
+    url = null;
+  if (typeof id === "string" && id.startsWith("discord_icon!")) {
+    const u = id.slice("discord_icon!".length);
+    if (window.dcDuelAllowsIcon?.(u)) {
+      url = safe_css_url(u);
+      pid = id;
+    }
+  } else if (id != null) {
+    const entry = pfp_list.find((p) => String(p.id) === String(id));
+    url = entry ? safe_css_url(entry.url) : null;
+    pid = entry ? String(entry.id) : null;
+  }
 
   if (!url) {
     el.classList.remove("profile-img-custom");
@@ -1130,7 +1158,7 @@ function set_pfp(side, id, opts = {}) {
   } else {
     el.style.setProperty("--pfp-url", `url("${url}")`);
     el.classList.add("profile-img-custom");
-    user_settings.pfp[side] = String(entry.id);
+    user_settings.pfp[side] = pid;
   }
 
   if (side === "me" && !opts.silent) {
@@ -1168,6 +1196,7 @@ socket.addEventListener("message", async (event) => {
   if (!data || typeof data !== "object") return;
   switch (data.type) {
     case "MyPfp":
+      if (window.__dcDuel?.active) break;
       set_pfp(
         "op",
         typeof data.id === "string" && data.id.length <= 64 ? data.id : null,
