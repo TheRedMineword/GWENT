@@ -13,17 +13,15 @@ const activeByDiscord = new Map();  // discordId -> duelId (one live duel per us
 
 const DEFAULT_DURATION_S = 300;
 const MIN_DURATION_S = 30;
-const MAX_DURATION_S = 3600;
+const MAX_DURATION_S = Number(process.env.DUEL_MAX_DURATION_S) || 24 * 3600;
+const DURATION_UNIT_S = String(process.env.DUEL_DURATION_UNIT).toLowerCase() === 'm' ? 60 : 1;
 const RESULT_GRACE_MS = 20000;
-// stalemate (nobody arrived in time) -> DM both players, only when the discord
-// integration is on. Set DUEL_DM_STALEMATE=false to silence it.
 function dmEnabled() {
   return !!dcstate &&
     String(process.env.dc_bot_integration_use).toLowerCase() === 'true' &&
     String(process.env.DUEL_DM_STALEMATE).toLowerCase() !== 'false';
-}      // wait this long for the 2nd matchResult
+}
 const KEEP_FINISHED_MS = 60 * 60 * 1000;
-// a duel whose lobby is full but that never reported a result is dropped after this long
 const MATCHED_STALE_MS = 3 * 60 * 60 * 1000;
 const SWEEP_EVERY_MS = 60 * 1000;
 
@@ -117,6 +115,24 @@ function shouldAutoRegister(p, d, ws) {
     console.error('[duel] auto-register condition', e);
     return false;
   }
+}
+
+
+// Accepts 300, "300", "300s", "5m", "1h", "1h30m", "1 hour", "90 minutes", "01:00:00", "05:00".
+// Returns seconds, or null when it can't be understood (so we never silently fall back).
+function parseDuration(v) {
+  if (v == null) return null;
+  if (typeof v === 'number') return Number.isFinite(v) ? v * DURATION_UNIT_S : null;
+  const t = String(v).trim().toLowerCase();
+  if (!t) return null;
+  if (/^\d+(\.\d+)?$/.test(t)) return Number(t) * DURATION_UNIT_S;
+  let m = t.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/); // hh:mm:ss or mm:ss
+  if (m) return m[1] != null ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) : (+m[2]) * 60 + (+m[3]);
+  const re = /(\d+(?:\.\d+)?)\s*(d(?:ays?)?|h(?:ours?|rs?)?|m(?:ins?|inutes?)?|s(?:ecs?|econds?)?)/g;
+  const mult = { d: 86400, h: 3600, m: 60, s: 1 };
+  let total = 0, used = 0, x;
+  while ((x = re.exec(t))) { total += Number(x[1]) * mult[x[2][0]]; used += x[0].length; }
+  return used ? total : null;
 }
 
 function isDiscordId(s) { return /^\d{15,25}$/.test(s); }
@@ -286,8 +302,16 @@ router.post('/create', (req, res) => {
     });
   }
 
-  let dur = Number(src.duration);
-  if (!Number.isFinite(dur)) dur = DEFAULT_DURATION_S;
+  let dur = DEFAULT_DURATION_S;
+  const rawDur = src.duration;
+  if (rawDur != null && String(rawDur).trim() !== '') {
+    const parsed = parseDuration(rawDur);
+    if (parsed == null || !(parsed > 0)) {
+      return res.status(400).json({ ok: false, error: 'bad duration', got: String(rawDur).slice(0, 40),
+        hint: 'use seconds (300) or units like 5m, 1h, 1h30m, 01:00:00' });
+    }
+    dur = parsed;
+  }
   dur = Math.min(MAX_DURATION_S, Math.max(MIN_DURATION_S, Math.floor(dur)));
 
   const now = Date.now();
@@ -323,11 +347,11 @@ router.post('/create', (req, res) => {
   d.timer = setTimeout(() => expire(d), dur * 1000);
   d.timer.unref?.();
 
-  const out = { ok: true, duel: d.id, expiresAt: d.expiresAt };
+  const out = { ok: true, duel: d.id, expiresAt: d.expiresAt, durationS: dur };
   d.players.forEach((p, i) => {
     const o = d.players[1 - i];
     const payload = {
-      v: 1, t: p.ticket, r: i === hostSlot ? 'host' : 'guest', e: d.expiresAt, d: d.id,
+      v: 1, t: p.ticket, r: i === hostSlot ? 'host' : 'guest', e: d.expiresAt, ms: dur * 1000, d: d.id,
       n: p.name, o: o.name, i: p.icon, oi: o.icon,
     };
     const hash = Buffer.from(JSON.stringify(payload)).toString('base64url');

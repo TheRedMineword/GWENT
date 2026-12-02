@@ -88,8 +88,14 @@
     host: { name: "", icon: null, claimed: false, inLobby: false },
     guest: { name: "", icon: null, claimed: false, inLobby: false },
     lobbyCode: null,
-    endsAt: Number(boot && boot.e) || 0,
-    totalMs: 0,
+    endsAt: (function () {
+      const e = Number(boot && boot.e) || 0,
+        ms = Number(boot && boot.ms) || 0;
+      if (!e) return 0;
+      const now = Date.now();
+      return ms && (e <= now || e - now > ms) ? now + ms : e;
+    })(),
+    totalMs: Number(boot && boot.ms) || 0,
     lastLogN: 0,
     endText: "",
   };
@@ -105,7 +111,8 @@
     };
     Object.assign(boot.r === "host" ? S.host : S.guest, me);
     Object.assign(boot.r === "host" ? S.guest : S.host, op);
-    if (S.endsAt) S.totalMs = Math.max(1000, S.endsAt - Date.now());
+    if (S.endsAt && !S.totalMs)
+      S.totalMs = Math.max(1000, S.endsAt - Date.now());
   })();
 
   let overlay = null,
@@ -350,6 +357,15 @@
 
   function fmt(ms) {
     const s = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(s / 3600);
+    if (h > 0)
+      return (
+        h +
+        ":" +
+        String(Math.floor((s % 3600) / 60)).padStart(2, "0") +
+        ":" +
+        String(s % 60).padStart(2, "0")
+      );
     return (
       String(Math.floor(s / 60)).padStart(2, "0") +
       ":" +
