@@ -144,6 +144,52 @@ const blockedRelayTypes = new Set([
   "moderation"
 ]);
 
+const CLIENT_RELAY_TYPES = new Set([
+  "MyName", "MyPfp", "YourNamePls",
+  "ready", "unReady", "opChangeFaction", "initial_reDraw",
+  "play", "pass", "useLeader",
+  "surrenderRequest", "surrenderResponse",
+  "medicDraw", "medicrevivedata", "weatherDraw",
+  "addCardHand", "removeCardHand", "containerClosed",
+  "SpecialAbility", "bucket_this", "scoiataelStart",
+  "leaveSession",
+]);
+// types that carry identity; in a duel the identity comes from the server only
+const DUEL_IDENTITY_TYPES = new Set(["MyName", "MyPfp", "YourNamePls"]);
+const RELAY_MAX_BYTES = 256 * 1024;
+const RELAY_MAX_NAME = 32;
+const RELAY_MAX_PFP_ID = 64;
+
+// returns the (possibly sanitised) packet to forward, or null to drop it
+function sanitizeRelay(ws, data, session) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  if (typeof data.type !== "string") return null;
+  if (blockedRelayTypes.has(data.type) || !CLIENT_RELAY_TYPES.has(data.type)) {
+    console.warn(`[relay] dropped type=${String(data.type).slice(0, 40)} from ${ws.playerId}`);
+    return null;
+  }
+  let size = 0;
+  try { size = Buffer.byteLength(JSON.stringify(data)); } catch (e) { return null; }
+  if (size > RELAY_MAX_BYTES) {
+    console.warn(`[relay] dropped oversize ${data.type} (${size}B) from ${ws.playerId}`);
+    return null;
+  }
+  // duel lobby: names / pictures are set by the server (duelInfo) and must not be spoofed
+  if (session && session.duelId && DUEL_IDENTITY_TYPES.has(data.type)) return null;
+
+  if (data.type === "MyName") {
+    if (typeof data.is !== "string") return null;
+    return { ...data, is: data.is.replace(/[\u0000-\u001f\u007f<>]/g, "").slice(0, RELAY_MAX_NAME) };
+  }
+  if (data.type === "MyPfp") {
+    // only an id from the shared pfp list, never a discord icon url / arbitrary string
+    if (data.id !== null && (typeof data.id !== "string" || data.id.length > RELAY_MAX_PFP_ID ||
+        data.id.startsWith("discord_icon!"))) return { type: "MyPfp", id: null };
+    return { type: "MyPfp", id: data.id };
+  }
+  return data;
+}
+
 const ADMIN_ENDPOINT_LOGIN = process.env.ADMIN_ENDPOINT_LOGIN;
 
 let sessions = {};
@@ -3170,15 +3216,14 @@ if (data.type === "discord_dm_me") {
   return;
 }
 
-    // Relay messages to the other player in the same session
-    if (blockedRelayTypes.has(data.type)) {
-  return;
-}
-    if (ws.sessionId) {
-      const sessionPlayers = sessions[ws.sessionId]?.players || [];
-      sessionPlayers.forEach((player) => {
+    // Relay messages to the other player in the same session (allowlist, see CLIENT_RELAY_TYPES)
+    if (ws.sessionId && sessions[ws.sessionId]) {
+      const relaySession = sessions[ws.sessionId];
+      const packet = sanitizeRelay(ws, data, relaySession);
+      if (!packet) return;
+      (relaySession.players || []).forEach((player) => {
         if (player !== ws) {
-          comp_and_send(player, data);
+          comp_and_send(player, packet);
         }
       });
     }
@@ -3262,6 +3307,9 @@ sock.init({
   onResume: (newWs, oldWs) => {
     newWs.ip_censor = oldWs.ip_censor;
     newWs.ip_hash = oldWs.ip_hash;
+    // [DUELS PATCH] a resumed socket is still the same duel participant
+    if (newWs.duelId == null && oldWs.duelId != null) newWs.duelId = oldWs.duelId;
+    if (newWs.duelSlot == null && oldWs.duelSlot != null) newWs.duelSlot = oldWs.duelSlot;
     // everything that stored the old ws object must now point at the new one
     playerSockets[newWs.playerId] = newWs;
     players = players.map((p) => (p === oldWs ? newWs : p));

@@ -481,6 +481,9 @@ async function createGame(opts = {}) {
 }
 
 function cancelSession() {
+  try {
+    window.dcDuelClearBond?.();
+  } catch (e) {}
   players.op = "Opponent";
   player_ssettings_allow(false, true, false);
   if (isconnectedtosession) {
@@ -536,6 +539,9 @@ function cancelSession() {
   });
 }
 function silent_cancelSession() {
+  try {
+    window.dcDuelClearBond?.();
+  } catch (e) {}
   player_ssettings_allow(false, true, false);
   players.op = "Opponent";
   amReady = false;
@@ -1172,11 +1178,11 @@ function set_pfp(side, id, opts = {}) {
   return id == null || !!url;
 }
 
-// The opponent only ever sends an ID. It is looked up in OUR pfp_list, so
-// they can't make us load an arbitrary url.
 function send_my_pfp() {
   try {
     if (socket.readyState !== 1 || !isconnectedtosession) return;
+    if (window.__dcDuel?.active) return;
+    if (String(user_settings.pfp.me || "").startsWith("discord_icon!")) return;
     comp_and_send(
       socket,
       JSON.stringify({ type: "MyPfp", id: user_settings.pfp.me }),
@@ -1206,11 +1212,20 @@ socket.addEventListener("message", async (event) => {
       send_my_pfp();
       break;
     case "leaveSession":
+      try {
+        window.dcDuelClearBond?.();
+      } catch (e) {}
       set_pfp("op", null);
       break;
   }
 });
-socket.addEventListener("close", () => set_pfp("op", null));
+// [DUELS PATCH] a dropped socket can resume inside the reconnect grace period; in a duel the
+// opponent picture must survive that. It is cleared when the session really ends
+// (sessionUnready / leaveSession / cancel) by dcDuelClearBond().
+socket.addEventListener("close", () => {
+  if (window.__dcDuel?.active) return;
+  set_pfp("op", null);
+});
 
 async function user_change_name() {
   if (!user_settings.nameChange) return;

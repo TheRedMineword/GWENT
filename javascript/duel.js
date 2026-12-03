@@ -9,6 +9,8 @@
     role: null,
     me: null,
     op: null,
+    id: null, // id of the duel this identity belongs to
+    bonded: false, // identity kept after a finished game while both players stay connected
   });
 
   const ICON_RE =
@@ -414,7 +416,8 @@
     } catch (e) {}
   }
   function applyIdentity() {
-    if (!D.active) return;
+    if (!D.active && !D.bonded) return;
+    if (!D.me || !D.op) return;
     try {
       players.me = D.me.name;
       players.op = D.op.name;
@@ -528,6 +531,9 @@
       (s.icon == null || window.dcDuelIconOk(s.icon));
     if (!okSide(d.me) || !okSide(d.op)) return;
     D.claimed = true;
+    D.id = typeof d.id === "string" ? d.id : null;
+    D.bonded = false;
+    S.phase = "wait"; // a new duel starts a fresh popup state
     D.role = d.role === "host" ? "host" : "guest";
     D.me = { name: d.me.name, icon: d.me.icon || null };
     D.op = { name: d.op.name, icon: d.op.icon || null };
@@ -580,9 +586,45 @@
     closeTimer = setTimeout(() => closePopup(), 2200);
   }
 
+  function clearBond() {
+    const had = D.active || D.bonded;
+    D.active = false;
+    D.bonded = false;
+    D.id = null;
+    if (!had) return;
+    lockLobby(false);
+    try {
+      set_pfp("op", null, { silent: true });
+    } catch (e) {}
+    try {
+      // give "me" back the picture saved in localStorage (discord icons are never stored)
+      set_pfp("me", localStorage.getItem(PFP_STORAGE_KEY), { silent: true });
+    } catch (e) {}
+  }
+
   function onEnd(d) {
+    if (d && typeof d.id === "string" && D.id && d.id !== D.id) {
+      console.log(
+        "[duel] ignoring duelEnd of an older duel",
+        d.id,
+        "current",
+        D.id,
+      );
+      return;
+    }
+    if (d && d.keep && !d.reset) {
+      D.bonded = true;
+      D.ticket = null;
+      D.started = false;
+      D.claimed = false;
+      claimTries = 0;
+      applyIdentity();
+      closePopup();
+      return;
+    }
     const wasActive = D.active;
     D.active = false;
+    D.bonded = false;
     D.ticket = null;
     D.started = false;
     D.claimed = false;
@@ -590,6 +632,9 @@
     lockLobby(false);
     try {
       set_pfp("op", null, { silent: true });
+    } catch (e) {}
+    try {
+      set_pfp("me", localStorage.getItem(PFP_STORAGE_KEY), { silent: true });
     } catch (e) {}
     if (d.reset) {
       try {
@@ -645,11 +690,41 @@
       case "sessionReady":
         setTimeout(applyIdentity, 1500);
         break;
+      case "sessionUnready": // opponent left / lobby closed
+      case "leaveSession": // opponent left
+        if (D.bonded || (D.active && S.phase !== "wait")) clearBond();
+        break;
     }
   });
 
+  window.dcDuelClearBond = clearBond;
+
   socket.addEventListener("close", () => {
-    D.active = false;
     closePopup(false);
   });
+
+  // ---- debug helper:  __dcDuel.debug()  in the console ----
+  D.debug = function () {
+    const snap = {
+      active: D.active,
+      bonded: D.bonded,
+      claimed: D.claimed,
+      id: D.id,
+      role: D.role,
+      me: D.me,
+      op: D.op,
+      phase: S.phase,
+      pfp: (typeof user_settings !== "undefined" && user_settings.pfp) || null,
+      storedPfp: (function () {
+        try {
+          return localStorage.getItem(PFP_STORAGE_KEY);
+        } catch (e) {
+          return "n/a";
+        }
+      })(),
+      hasTicket: !!D.ticket,
+    };
+    console.log("[duel debug]", snap);
+    return snap;
+  };
 })();

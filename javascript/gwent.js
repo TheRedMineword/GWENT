@@ -8430,6 +8430,8 @@ class DeckMaker {
   constructor() {
     this.elem = customizationElem;
     this.bank_elem = document.getElementById("card-bank");
+    if (typeof applyDeckBankSliderSide === "function")
+      applyDeckBankSliderSide();
     this.deck_elem = document.getElementById("card-deck");
     this.leader_elem = document.getElementById("card-leader");
     this.leader_elem.children[1].addEventListener(

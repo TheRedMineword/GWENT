@@ -230,15 +230,23 @@ function finish(d, status, winnerSlot, reason, opts) {
   // Tell clients that are still sitting in the lobby. For pre-game endings the
   // client resets its menu; for finished games it only unlocks name/pfp.
   const resetMenu = status === 'expired' || status === 'cancelled';
+  // A finished GAME (win / draw / disputed) leaves both players connected in the same
+  // lobby: their discord names + pictures must stay until one of them leaves.
+  const keep = status === 'win' || status === 'draw' || status === 'disputed';
   for (const p of d.players) {
-    send(wsOf(p), { type: 'duelEnd', status, reason: d.result.reason, reset: resetMenu });
+    const ws = wsOf(p);
+    // [DUELS PATCH] never notify / reset a socket that has already moved on to a NEWER duel
+    if (ws && ws.duelId && ws.duelId !== d.id) continue;
+    send(ws, { type: 'duelEnd', id: d.id, status, reason: d.result.reason, reset: resetMenu, keep });
   }
   if (resetMenu && d.sessionId) {
     try { deps.dropSession(d.sessionId); } catch (e) { /* ignore */ }
   }
   for (const p of d.players) {
     const ws = wsOf(p);
-    if (ws) { ws.duelId = null; ws.duelSlot = null; }
+    // [DUELS PATCH] only clear the link if it still points at THIS duel (a late finish of an
+    // old duel used to wipe ws.duelId of the new one -> no pfp / results ignored in game 2+)
+    if (ws && ws.duelId === d.id && !keep) { ws.duelId = null; ws.duelSlot = null; }
     tickets.delete(p.ticket);
   }
   setTimeout(() => duels.delete(d.id), KEEP_FINISHED_MS).unref?.();
@@ -436,7 +444,7 @@ function onClaim(ws, data) {
     return send(ws, { type: 'duelEnd', status: 'invalid', reason: 'ticket_taken', reset: true });
   }
   p.ws = ws; p.playerId = ws.playerId; p.claimed = true;
-  ws.duelId = d.id; ws.duelSlot = t.slot;
+  ws.duelId = d.id; ws.duelSlot = t.slot; // overrides a kept link of a previous (finished) duel
 
   if (shouldAutoRegister(p, d, ws)) {
     try {
@@ -542,7 +550,7 @@ function resolveReports(d) {
 // player cancelled / left / disconnected while in a duel
 function onGone(ws) {
   const d = ws && ws.duelId && duels.get(ws.duelId);
-  if (!d || d.result) return;
+  if (!d || d.result) { if (ws) { ws.duelId = null; ws.duelSlot = null; } return; } // drop a kept link
   if (Object.keys(d.reports).length) return resolveReports(d); // game already reported
   finish(d, 'abandoned', null, 'player_left');
 }

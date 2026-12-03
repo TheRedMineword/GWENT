@@ -3132,7 +3132,8 @@ async function playFakeCard(filename) {
     console.error("[FAKE] Card not found:", filename);
     return;
   }
-  var place_me = deepClone(cardData);
+  var cardData_place = card_dict.find((c) => c.filename === "thedevil");
+  var place_me = deepClone(cardData_place);
   place_me.strength = 0;
   place_me.ability = ""; //hero";
   place_me.row = "close";
@@ -3178,24 +3179,26 @@ async function playFakeCard(filename) {
   // Force browser layout
   //fakeCard2.elem.getBoundingClientRect();
   //await wait(0);
+
   console.log("[FAKE] Moving to board...");
   await board.moveTo(fakeCard2, row, player_op.hand);
 
   console.log("[FAKE] Card on board.");
+  try {
+    await CardFlipFx.whenFlipDone(fakeCard2.elem);
+  } catch (e) {
+    console.warn("[FAKE] flip wait failed:", e);
+  }
 
-  // Wait before devil appears
-  await wait(1000);
+  await wait(780);
 
   console.log("[FAKE] Playing Devil animation...");
 
   try {
-    fakeCard2.devilAnimate();
+    await fakeCard2.devilAnimate();
   } catch (e) {
     console.warn("[FAKE] devil animate failed:", e);
   }
-
-  // Wait for animation
-  await wait(1000);
 
   console.log("[FAKE] Removing fake card...");
 

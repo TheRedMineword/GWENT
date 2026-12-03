@@ -23,6 +23,43 @@ let twoPlayersConnected = false; //host alone
 let extraJSON = [];
 let displaynow = null;
 let showbankms = 9000;
+let deckbank_slider_left = true;
+let deckbank_slider_right = false;
+let deckbank_disable_sliders = true;
+
+function applyDeckBankSliderSide() {
+  try {
+    const cardBank = document.getElementById("card-bank");
+    const cardDeck = document.getElementById("card-deck");
+
+    if (!cardBank || !cardDeck) return;
+
+    // Preserve the original card layout direction
+    cardBank.classList.toggle(
+      "bank-slider-left",
+      deckbank_slider_left === true,
+    );
+
+    cardDeck.classList.toggle(
+      "bank-slider-right",
+      deckbank_slider_right === true,
+    );
+
+    // Hide scrollbars independently of card positioning
+    cardBank.classList.toggle(
+      "bank-slider-hidden",
+      deckbank_disable_sliders === true,
+    );
+
+    cardDeck.classList.toggle(
+      "bank-slider-hidden",
+      deckbank_disable_sliders === true,
+    );
+  } catch (e) {
+    console.error("[DeckBankSlider]", e);
+  }
+}
+
 let gameended = false;
 let syndicate_spawn_start_card_id = "4001";
 let syndicate_spawn_start_card_row = "close";
@@ -1600,6 +1637,9 @@ let ThisDef = {
     CARD_FLIP_CONFIG: deepClone(CARD_FLIP_CONFIG),
     allowdiscordintegration: deepClone(allowdiscordintegration),
     showbankms: deepClone(showbankms),
+    deckbank_slider_left: deepClone(deckbank_slider_left),
+    deckbank_slider_right: deepClone(deckbank_slider_right),
+    deckbank_disable_sliders: deepClone(deckbank_disable_sliders),
 
     // players: {},
 
