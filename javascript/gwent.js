@@ -2370,6 +2370,7 @@ function card_name_info(card, overflow = 65) {
     if (b === "NaR") {
       b = "all";
     }
+    var Bb = deepClone(b);
     if (
       b === "close" ||
       b === "ranged" ||
@@ -2386,6 +2387,9 @@ function card_name_info(card, overflow = 65) {
         }
       }
       b = `${b}_isHero:${card.heroo}_${c}`;
+    }
+    if (card.istrapcard) {
+      b = `trap_is_${c}`;
     }
     if (card_gender[filenameBase(card.filename)] === "female") {
       gender = "female";
@@ -2424,6 +2428,12 @@ function card_name_info(card, overflow = 65) {
         "{class}",
         getTranslation(
           `card_info.classes.${(aa ?? "undefined").replace("%g", gender)}`,
+        ),
+      )
+      .replace(
+        "{rowextra}",
+        getTranslation(
+          `card_info.strings.rows.${"{row}_{hero}_{gender}".replace("{row}", Bb).replace("{hero}", card.hero).replace("{gender}", gender)}`,
         ),
       );
     // console.warn("a", a, `card_info.strings.${b}`, getTranslation(`card_info.strings.${b}`), b)
@@ -3096,6 +3106,7 @@ class Row extends CardContainer {
       this.resize((this?._id?.raw ?? "no") === "bucket");
     }
     this.updateState(card, true);
+    playCardSfx(card);
     for (let x of card.placed) await x(card, this);
     card.elem.classList.add("noclick");
     await sleep(600);
@@ -3661,6 +3672,7 @@ class Weather extends CardContainer {
   // Adds a card if unique and clears all weather if 'clear weather' card added
   async addCard(card) {
     super.addCard(card);
+    playCardSfx(card);
     card.elem.classList.add("noclick");
     if (card.name_muster === "Clear Weather") {
       // TODO Sunlight animation
@@ -5106,6 +5118,11 @@ class Card {
       card_data.ability === "" ? [] : card_data.ability.split(" ");
     this.row = card_data.deck === "weather" ? card_data.deck : card_data.row;
     this.filename = card_data.filename;
+    // optional: name of a sound in sfx/ (no extension) played when this card is placed
+    this.sfx = card_data?.sfx ?? null;
+    // optional: playback volume for that sound. 1 = normal, <1 quieter, >1 boosted (e.g. "2.4")
+    const _sv = Number(card_data?.sfxvolume);
+    this.sfxVolume = Number.isFinite(_sv) && _sv >= 0 ? _sv : 1;
     this.placed = [];
     this.removed = [];
     this.activated = [];
@@ -5113,6 +5130,7 @@ class Card {
     this.isSide = card_data?.isSide ?? false;
     this.isDecoy = card_data?.isDecoy ?? false;
     this.isScorch = card_data?.isScorch ?? false;
+    this.istrapcard = card_data?.istrapcard ?? false;
     if (this.isDecoy) {
       this.isDecoyMath = card_data?.isDecoyMath ?? true;
     } else {
@@ -7051,15 +7069,23 @@ class UI {
         "box-shadow:0 0 0 2px #7fdcff,0 0 14px 4px rgba(127,220,255,.85)!important;" +
         "border-radius:3px;animation:pickBoardPulse 1.1s ease-in-out infinite;z-index:5;position:relative}" +
         ".pick-board-target:hover{transform:scale(1.08);filter:brightness(1.25)}" +
-        "@keyframes pickBoardPulse{50%{box-shadow:0 0 0 2px #fff,0 0 22px 7px rgba(127,220,255,1)}}";
+        "@keyframes pickBoardPulse{50%{box-shadow:0 0 0 2px #fff,0 0 22px 7px rgba(127,220,255,1)}}" +
+        ".pick-board-dim{filter:brightness(.75) sepia(1) hue-rotate(165deg) saturate(2.2)!important;transition:filter .25s}" +
+        "#pick-board-tint{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;" +
+        "z-index:1898;background:radial-gradient(ellipse at center,rgba(60,150,255,.10) 0%,rgba(30,110,255,.28) 100%);" +
+        "box-shadow:inset 0 0 12vw rgba(80,180,255,.55);animation:pickTintPulse 2s ease-in-out infinite}" +
+        "@keyframes pickTintPulse{50%{opacity:.7}}";
       document.head.appendChild(st);
     }
     return new Promise((resolve) => {
       const finish = (card) => {
         this.boardPick = null;
         cards.forEach((c) => c.elem.classList.remove("pick-board-target"));
-        for (const row of board.row)
+        for (const row of board.row) {
           row.elem.classList.remove("row-selectable");
+          row.cards.forEach((c) => c.elem.classList.remove("pick-board-dim"));
+        }
+        document.getElementById("pick-board-tint")?.remove();
         this.setSelectable(null, false);
         this.enablePlayer(false);
         GwentOverlay.hide();
@@ -7079,10 +7105,23 @@ class UI {
         c.elem.classList.remove("noclick");
         c.elem.classList.add("pick-board-target");
       });
+      // blue tint: dim non-targets + board-wide icy vignette
+      for (const row of board.row)
+        for (const c of row.cards)
+          if (!cards.includes(c)) c.elem.classList.add("pick-board-dim");
+      if (!document.getElementById("pick-board-tint")) {
+        const tint = document.createElement("div");
+        tint.id = "pick-board-tint";
+        (document.querySelector("main") || document.body).appendChild(tint);
+      }
       this.enablePlayer(true);
       tocar("explaining", false);
+      const msg = title || "Pick a target";
       try {
-        GwentOverlay.show("top", title || "Pick a target");
+        showTooltip(msg);
+      } catch (e) {}
+      try {
+        GwentOverlay.show("top", msg);
       } catch (e) {}
     });
   }
@@ -9579,6 +9618,17 @@ var lastSound = "";
 //}
 //}
 
+// Plays the card's own placement sound (card data field `sfx`), if it has one.
+function playCardSfx(card) {
+  try {
+    const name = card?.sfx;
+    if (typeof name !== "string" || name === "") return;
+    tocar(name, false, card.sfxVolume);
+  } catch (e) {
+    console.log("[sfx] playCardSfx failed", e);
+  }
+}
+
 // cache:
 async function loadPackedSFX() {
   var loadPackedSFX_pref = "[sfx] [zip]";
@@ -9608,8 +9658,47 @@ async function loadPackedSFX() {
 
   console.log(loadPackedSFX_pref, " all sounds loaded");
 }
-// new:
-function tocar(arquivo, pararMusica) {
+let _sfxCtx = null;
+const SFX_MAX_VOLUME = 10;
+function applySfxVolume(audio, volume) {
+  let v = Number(volume);
+  if (!Number.isFinite(v) || v < 0) v = 1;
+  v = Math.min(v, SFX_MAX_VOLUME);
+  if (v <= 1) {
+    audio.volume = v;
+    return;
+  }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) throw new Error("no AudioContext");
+    if (!_sfxCtx) _sfxCtx = new AC();
+    if (_sfxCtx.state === "suspended") _sfxCtx.resume();
+    const src = _sfxCtx.createMediaElementSource(audio);
+    const gain = _sfxCtx.createGain();
+    gain.gain.value = v;
+    const comp = _sfxCtx.createDynamicsCompressor();
+    comp.threshold.value = -6;
+    comp.knee.value = 6;
+    comp.ratio.value = 12;
+    src.connect(gain).connect(comp).connect(_sfxCtx.destination);
+    audio.addEventListener(
+      "ended",
+      () => {
+        try {
+          src.disconnect();
+          gain.disconnect();
+          comp.disconnect();
+        } catch (e) {}
+      },
+      { once: true },
+    );
+  } catch (e) {
+    console.log("[sfx] volume boost failed, playing at 1.0", e);
+    audio.volume = 1;
+  }
+}
+
+function tocar(arquivo, pararMusica, volume = 1) {
   const key = utf8ToBase64(arquivo);
   const usaBlock = !arquivo.includes("card") && !arquivo.includes("game_buy");
 
@@ -9635,6 +9724,7 @@ function tocar(arquivo, pararMusica) {
     "sfx/" + arquivo + ".mp3";
 
   const s = new Audio(audioPath);
+  applySfxVolume(s, volume);
 
   if (pararMusica && ui.getAudioState() === 1) {
     ui.stopYouTube();

@@ -419,6 +419,11 @@ STRNG["en"] = {
     motherscare: {
       name: "Mother's Care",
       description: "Grants the player who uses this card the \"Mother's Care\" (potion) effect, which neutralizes all weather effects for the player for a few turns; White Honey neutralizes this protective effect. "
+    },
+    iceshock: {
+    name: "Hellish Cold",
+    description:
+      "Lets you pick another unit on the board and steal part of its base power, permanently (a shocked unit never drops below a minimum). A shocked hero first loses its hero status, and Hellish Cold becomes a -4 hero instead; later shocks steal power normally. ",
     }
 },
   factions: {
@@ -762,6 +767,8 @@ motheraurora: "AURORA",
 TheWitchers: "W<color=#e91e23>•</color>i<color=#02b2e7>•</color>t<color=#fabc16>•</color>c<color=#e91e23>•</color>h<color=#02b2e7>•</color>e<color=#fabc16>•</color>r<color=#e91e23>•</color>s", // W•i•t•c•h•e•r•s but its in "Friends" (tv show) logo format
 PanTwardowski: "Master Twardowski", // Master Twardowski/Pan Twardowski; is a famous figure in Polish folklore often referred to as the "Polish Faust", according to legend, made deal with devil, tried trick him, and ended on the moon
                                   // Decided to call him here Master, but other trasnaltion are free to change it
+wildhuntdog: "Hounds of the Wild Hunt",
+styleguide: "Days of Style Guide", // Don't translate this
   },
   ui: {
     duel: {
@@ -798,6 +805,7 @@ PanTwardowski: "Master Twardowski", // Master Twardowski/Pan Twardowski; is a fa
       }
     },
     elem: {
+      iceshock: "Pick a card to target",
       "initial_redraw": {
         "txt": "Choose up to %s cards to redraw."
       },
@@ -1219,7 +1227,38 @@ card_info: {
   "all_isHero:false_male": "{class_prefix}**{name}**{class_suffix}\n{faction}; {class} Very Agile {unit} Card",
 
   "all_isHero:true_female": "{class_prefix}**{name}**{class_suffix}\n{faction}; {class} Very Agile {unit} Card",
-  "all_isHero:false_female": "{class_prefix}**{name}**{class_suffix}\n{faction}; {class} Very Agile {unit} Card"
+  "all_isHero:false_female": "{class_prefix}**{name}**{class_suffix}\n{faction}; {class} Very Agile {unit} Card",
+
+  "trap_is_male": "{class_prefix}**{name}**{class_suffix}\n{faction}; {class} {unit} Trap Card",
+  "trap_is_female": "{class_prefix}**{name}**{class_suffix}\n{faction}; {class} {unit} Trap Card",
+
+  "rows": {
+  // {row}_{hero}_{gender}: "value"
+  "siege_true_male": "Siege",
+  "siege_false_male": "Siege",
+  "siege_true_female": "Siege",
+  "siege_false_female": "Siege",
+
+  "ranged_true_male": "Ranged",
+  "ranged_false_male": "Ranged",
+  "ranged_true_female": "Ranged",
+  "ranged_false_female": "Ranged",
+
+  "close_true_male": "Close Combat",
+  "close_false_male": "Close Combat",
+  "close_true_female": "Close Combat",
+  "close_false_female": "Close Combat",
+
+  "agile_true_male": "Agile",
+  "agile_false_male": "Agile",
+  "agile_true_female": "Agile",
+  "agile_false_female": "Agile",
+
+  "all_true_male": "Very Agile",
+  "all_false_male": "Very Agile",
+  "all_true_female": "Very Agile",
+  "all_false_female": "Very Agile"
+  }
   },
   unit_male: "Unit",
   hero_male: "Hero",

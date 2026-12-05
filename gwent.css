@@ -2543,7 +2543,8 @@ html {
 	height: 27%;
 	width: 6.9%;
 	top: 20.8%;
-	left: 46.6%;
+	/* centre = 50.5% (same centre as #deck-stats and the art panel) */
+	left: 47.05%;
 }
 
 #card-leader p {
@@ -2568,7 +2569,8 @@ html {
 	width: 12%;
 	height: 30%;
 	top: 49.5%;
-	left: 44.05%;
+	/* centred on the parchment panel baked into the background art (~x=970px of 1920, i.e. 50.5%) */
+	left: 44.5%;
 }
 
 #deck-stats>p:nth-child(odd) {

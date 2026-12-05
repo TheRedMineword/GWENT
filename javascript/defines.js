@@ -209,10 +209,10 @@ let iceshock_conf = {
   anim_victim: "debuff",
   anim_self: "powergain",
   user_pick: true,
-  pick_title: "Pick a unit to Ice Shock",
+  pick_title: "Pick a unit to Ice Shock", // i thinks its unused now
   hero_target: true,
   hero_thief_power: -4,
-  steal_percent: 50,
+  steal_percent: 40,
   round: "ceil", // "ceil" | "floor"
   victim_min_power: 1, // shocked card base power never drops below this
 };
@@ -1200,6 +1200,8 @@ let card_name_class = {
   motheraurora: "sky_spirit_%g",
   TheWitchers: "witcher_%g",
   PanTwardowski: "faust_%g",
+  wildhuntdog: "monster_%g",
+  styleguide: "sky_guide_e_%g",
 };
 let classDecorators = {
   undefined: { prefix: "⩫<", suffix: ">⩫" },
@@ -1431,6 +1433,7 @@ let card_gender = {
 
   skylena: "female",
   motheraurora: "female",
+  styleguide: "female",
 };
 card_gender.undefined = "male";
 

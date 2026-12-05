@@ -505,6 +505,11 @@ STRNG["pl"] = {
     motherscare: {
       name: "Matczyna Opieka",
       description: "Daje graczowi który użył tej karty efekt (eliksiru) \"Matczynej Opieki\", efekt na parę tur neutralizuje wszystkie efekty Pogody dla gracza, Biały Miód neutralizuje efekt ochrony. "
+    },
+    iceshock: {
+    name: "Piekielne Zimno",
+    description:
+      "Pozwala wybrać inną jednostkę na planszy i na stałe przejąć część jej bazowej siły (wartość siły jednostki poddanej efektowi \"szoku\" nigdy nie spadnie poniżej określonego minimum). Jeśli \"szok\" dotyczy bohatera, traci on najpierw swój status bohatera i staje się jednostką z modyfikatorem -4; w przypadku kolejnych \"szoków\" siła jest przejmowana w standardowy sposób. ",
     }
 },
     factions: {
@@ -856,7 +861,9 @@ francesca_hope_of_the_aen_seidhe:
         ivald: "Ivar Złe Oko",
 motheraurora: "AURORA",
 TheWitchers: "W<color=#e91e23>•</color>i<color=#02b2e7>•</color>e<color=#fabc16>•</color>d<color=#e91e23>•</color>ź<color=#02b2e7>•</color>m<color=#fabc16>•</color>i<color=#e91e23>•</color>n<color=#02b2e7>•</color>i", // W•i•t•c•h•e•r•s but its in "Friends" (tv show) logo format
-PanTwardowski: "Master Twardowski"
+PanTwardowski: "Master Twardowski",
+wildhuntdog: "Ogar Dzikiego Gonu",
+styleguide: "Days of Style Guide",
   },
   ui: {
     duel: {
@@ -893,6 +900,7 @@ PanTwardowski: "Master Twardowski"
       }
     },
     elem: {
+      iceshock: "Wybierz kartę",
       initial_redraw: {
         "txt": "Wybierz do %s kart do przelosowania."
       },
@@ -1311,7 +1319,39 @@ card_info: {
 "all_isHero:true_male": "{class_prefix}**{name}**{class_suffix}\n{faction}Karta {unit} {class} Zwinnego Starcia",
 "all_isHero:false_male": "{class_prefix}**{name}**{class_suffix}\n{faction}Karta {unit} {class} Zwinnego Starcia",
 "all_isHero:true_female": "{class_prefix}**{name}**{class_suffix}\n{faction}Karta {unit} {class} Zwinnego Starcia",
-"all_isHero:false_female": "{class_prefix}**{name}**{class_suffix}\n{faction}Karta {unit} {class} Zwinnego Starcia"
+"all_isHero:false_female": "{class_prefix}**{name}**{class_suffix}\n{faction}Karta {unit} {class} Zwinnego Starcia",
+
+"trap_is_male": "{class_prefix}**{name}**{class_suffix}\n{faction}Karta {unit} {class} {rowextra} — Pułapka",
+  "trap_is_female": "{class_prefix}**{name}**{class_suffix}\n{faction}Karta {unit} {class} {rowextra} — Pułapka",
+
+    "rows":
+  {
+    "siege_true_male": "Oblężniczego",
+"siege_false_male": "Oblężniczego",
+"siege_true_female": "Oblężniczej",
+"siege_false_female": "Oblężniczej",
+"siege_false_femalegrass": "Oblężniczych",
+
+"ranged_true_male": "Dalekiego Zasięgu",
+"ranged_false_male": "Dalekiego Zasięgu",
+"ranged_true_female": "Dalekiego Zasięgu",
+"ranged_false_female": "Dalekiego Zasięgu",
+
+"close_true_male": "Bliskiego Starcia",
+"close_false_male": "Bliskiego Starcia",
+"close_true_female": "Bliskiego Starcia",
+"close_false_female": "Bliskiego Starcia",
+
+"agile_true_male": "Zwinnego Starcia",
+"agile_false_male": "Zwinnego Starcia",
+"agile_true_female": "Zwinnego Starcia",
+"agile_false_female": "Zwinnego Starcia",
+
+"all_true_male": "Zwinnego Starcia",
+"all_false_male": "Zwinnego Starcia",
+"all_true_female": "Zwinnego Starcia",
+"all_false_female": "Zwinnego Starcia"
+},
   },
 
   unit_male: "Jednostki",
@@ -1428,6 +1468,7 @@ rule63: [  // for classes
   {"if": "sabotage_female", "mode": "notsplit", "hero": true, "gender": "female", "extra": "bad_lady", "extra2": true}, // ponieważ ortografia
   {"if": "aviary_medic", "mode": "filename", "gender": "male"},
   {"if": "custom!skyseason", "gender": "male", "mode": "filename"},
+  {"if": "wildhuntdog", "gender": "female", "mode": "filename"},
 ]
 },
  "potions": {

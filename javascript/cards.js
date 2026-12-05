@@ -779,7 +779,7 @@ var card_dict_base = [
     deck: "nilfgaard",
     row: "close",
     strength: "10",
-    ability: "hero",
+    ability: "hero bondwitcher",
     filename: "letho",
     count: "1",
   },
@@ -3735,6 +3735,8 @@ var card_dict_base = [
     ability: "hero bondwitcher",
     filename: "TheWitchers",
     count: "1",
+    sfx: "sfx_cardplay/Hocus-pocus Abracadabra Arse blathanna",
+    sfxvolume: "2.6",
   },
   {
     name: "Master Twardowski",
@@ -3754,7 +3756,30 @@ var card_dict_base = [
     isDecoy: true,
     isDecoyMath: false,
   },
-];
+  {
+    name: "Hounds of the Wild Hunt",
+    id: "1064",
+    deck: "neutral",
+    row: "agile",
+    strength: "2",
+    ability: "iceshock",
+    filename: "wildhuntdog",
+    count: "3",
+    istrapcard: true,
+  },
+  {
+    name: "Days of Style Guide",
+    id: "3046",
+    deck: "sky",
+    row: "NaR",
+    strength: "3",
+    ability: "decoy2 DontPickMeUp",
+    filename: "styleguide",
+    count: "1",
+    isDecoy: true,
+    isDecoyMath: false,
+  },
+]; //sky_styleguide.jpg
 let pickedfakecard = { a: false, b: null };
 
 var card_dict = deepClone(card_dict_base);

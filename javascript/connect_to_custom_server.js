@@ -207,6 +207,9 @@ const IGNORE_PATTERNS = [
   "iceshock_pick_in",
   "iceshock_playing_card",
   "iceshock_conf",
+
+  "_sfxCtx",
+  "SFX_MAX_VOLUME",
 ];
 const LOG_PREFIX = "[CUSTOM_SERVER]";
 

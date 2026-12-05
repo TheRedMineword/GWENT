@@ -55,6 +55,9 @@
     },
     "allowdiscordintegration": true,
     "showbankms": 9000,
+    "deckbank_slider_left": true,
+    "deckbank_slider_right": false,
+    "deckbank_disable_sliders": true,
     "fullscreenConfig": {
       "localhost": false,
       "else": true
@@ -173,7 +176,7 @@
       "pick_title": "Pick a unit to Ice Shock",
       "hero_target": true,
       "hero_thief_power": -4,
-      "steal_percent": 50,
+      "steal_percent": 40,
       "round": "ceil",
       "victim_min_power": 1
     },
@@ -672,7 +675,9 @@
       "ivald": "witcher_%g",
       "motheraurora": "sky_spirit_%g",
       "TheWitchers": "witcher_%g",
-      "PanTwardowski": "faust_%g"
+      "PanTwardowski": "faust_%g",
+      "wildhuntdog": "monster_%g",
+      "styleguide": "sky_guide_e_%g"
     },
     "classDecorators": {
       "undefined": {
@@ -1016,6 +1021,7 @@
       "custom!sky_vincent_medic": "male",
       "skylena": "female",
       "motheraurora": "female",
+      "styleguide": "female",
       "undefined": "male"
     },
     "viper_potions_defs": {
@@ -1583,6 +1589,10 @@
           "motherscare": {
             "name": "Mother's Care",
             "description": "Grants the player who uses this card the \"Mother's Care\" (potion) effect, which neutralizes all weather effects for the player for a few turns; White Honey neutralizes this protective effect. "
+          },
+          "iceshock": {
+            "name": "Hellish Cold",
+            "description": "Lets you pick another unit on the board and steal part of its base power, permanently (a shocked unit never drops below a minimum). A shocked hero first loses its hero status, and Hellish Cold becomes a -4 hero instead; later shocks steal power normally. "
           }
         },
         "factions": {
@@ -1919,7 +1929,9 @@
           "ivald": "Ivald Evil-Eye",
           "motheraurora": "AURORA",
           "TheWitchers": "W\u003Ccolor=#e91e23\u003E•\u003C/color\u003Ei\u003Ccolor=#02b2e7\u003E•\u003C/color\u003Et\u003Ccolor=#fabc16\u003E•\u003C/color\u003Ec\u003Ccolor=#e91e23\u003E•\u003C/color\u003Eh\u003Ccolor=#02b2e7\u003E•\u003C/color\u003Ee\u003Ccolor=#fabc16\u003E•\u003C/color\u003Er\u003Ccolor=#e91e23\u003E•\u003C/color\u003Es",
-          "PanTwardowski": "Master Twardowski"
+          "PanTwardowski": "Master Twardowski",
+          "wildhuntdog": "Hounds of the Wild Hunt",
+          "styleguide": "Days of Style Guide"
         },
         "ui": {
           "duel": {
@@ -1956,6 +1968,7 @@
             }
           },
           "elem": {
+            "iceshock": "Pick a card to target",
             "initial_redraw": {
               "txt": "Choose up to %s cards to redraw."
             },
@@ -2331,7 +2344,31 @@
             "all_isHero:true_male": "{class_prefix}**{name}**{class_suffix}\n{faction}; {class} Very Agile {unit} Card",
             "all_isHero:false_male": "{class_prefix}**{name}**{class_suffix}\n{faction}; {class} Very Agile {unit} Card",
             "all_isHero:true_female": "{class_prefix}**{name}**{class_suffix}\n{faction}; {class} Very Agile {unit} Card",
-            "all_isHero:false_female": "{class_prefix}**{name}**{class_suffix}\n{faction}; {class} Very Agile {unit} Card"
+            "all_isHero:false_female": "{class_prefix}**{name}**{class_suffix}\n{faction}; {class} Very Agile {unit} Card",
+            "trap_is_male": "{class_prefix}**{name}**{class_suffix}\n{faction}; {class} {unit} Trap Card",
+            "trap_is_female": "{class_prefix}**{name}**{class_suffix}\n{faction}; {class} {unit} Trap Card",
+            "rows": {
+              "siege_true_male": "Siege",
+              "siege_false_male": "Siege",
+              "siege_true_female": "Siege",
+              "siege_false_female": "Siege",
+              "ranged_true_male": "Ranged",
+              "ranged_false_male": "Ranged",
+              "ranged_true_female": "Ranged",
+              "ranged_false_female": "Ranged",
+              "close_true_male": "Close Combat",
+              "close_false_male": "Close Combat",
+              "close_true_female": "Close Combat",
+              "close_false_female": "Close Combat",
+              "agile_true_male": "Agile",
+              "agile_false_male": "Agile",
+              "agile_true_female": "Agile",
+              "agile_false_female": "Agile",
+              "all_true_male": "Very Agile",
+              "all_false_male": "Very Agile",
+              "all_true_female": "Very Agile",
+              "all_false_female": "Very Agile"
+            }
           },
           "unit_male": "Unit",
           "hero_male": "Hero",
@@ -2859,6 +2896,10 @@
           "motherscare": {
             "name": "Matczyna Opieka",
             "description": "Daje graczowi który użył tej karty efekt (eliksiru) \"Matczynej Opieki\", efekt na parę tur neutralizuje wszystkie efekty Pogody dla gracza, Biały Miód neutralizuje efekt ochrony. "
+          },
+          "iceshock": {
+            "name": "Piekielne Zimno",
+            "description": "Pozwala wybrać inną jednostkę na planszy i na stałe przejąć część jej bazowej siły (wartość siły jednostki poddanej efektowi \"szoku\" nigdy nie spadnie poniżej określonego minimum). Jeśli \"szok\" dotyczy bohatera, traci on najpierw swój status bohatera i staje się jednostką z modyfikatorem -4; w przypadku kolejnych \"szoków\" siła jest przejmowana w standardowy sposób. "
           }
         },
         "factions": {
@@ -3195,7 +3236,9 @@
           "ivald": "Ivar Złe Oko",
           "motheraurora": "AURORA",
           "TheWitchers": "W\u003Ccolor=#e91e23\u003E•\u003C/color\u003Ei\u003Ccolor=#02b2e7\u003E•\u003C/color\u003Ee\u003Ccolor=#fabc16\u003E•\u003C/color\u003Ed\u003Ccolor=#e91e23\u003E•\u003C/color\u003Eź\u003Ccolor=#02b2e7\u003E•\u003C/color\u003Em\u003Ccolor=#fabc16\u003E•\u003C/color\u003Ei\u003Ccolor=#e91e23\u003E•\u003C/color\u003En\u003Ccolor=#02b2e7\u003E•\u003C/color\u003Ei",
-          "PanTwardowski": "Master Twardowski"
+          "PanTwardowski": "Master Twardowski",
+          "wildhuntdog": "Ogar Dzikiego Gonu",
+          "styleguide": "Days of Style Guide"
         },
         "ui": {
           "duel": {
@@ -3232,6 +3275,7 @@
             }
           },
           "elem": {
+            "iceshock": "Wybierz kartę",
             "initial_redraw": {
               "txt": "Wybierz do %s kart do przelosowania."
             },
@@ -3608,7 +3652,32 @@
             "all_isHero:true_male": "{class_prefix}**{name}**{class_suffix}\n{faction}Karta {unit} {class} Zwinnego Starcia",
             "all_isHero:false_male": "{class_prefix}**{name}**{class_suffix}\n{faction}Karta {unit} {class} Zwinnego Starcia",
             "all_isHero:true_female": "{class_prefix}**{name}**{class_suffix}\n{faction}Karta {unit} {class} Zwinnego Starcia",
-            "all_isHero:false_female": "{class_prefix}**{name}**{class_suffix}\n{faction}Karta {unit} {class} Zwinnego Starcia"
+            "all_isHero:false_female": "{class_prefix}**{name}**{class_suffix}\n{faction}Karta {unit} {class} Zwinnego Starcia",
+            "trap_is_male": "{class_prefix}**{name}**{class_suffix}\n{faction}Karta {unit} {class} {rowextra} — Pułapka",
+            "trap_is_female": "{class_prefix}**{name}**{class_suffix}\n{faction}Karta {unit} {class} {rowextra} — Pułapka",
+            "rows": {
+              "siege_true_male": "Oblężniczego",
+              "siege_false_male": "Oblężniczego",
+              "siege_true_female": "Oblężniczej",
+              "siege_false_female": "Oblężniczej",
+              "siege_false_femalegrass": "Oblężniczych",
+              "ranged_true_male": "Dalekiego Zasięgu",
+              "ranged_false_male": "Dalekiego Zasięgu",
+              "ranged_true_female": "Dalekiego Zasięgu",
+              "ranged_false_female": "Dalekiego Zasięgu",
+              "close_true_male": "Bliskiego Starcia",
+              "close_false_male": "Bliskiego Starcia",
+              "close_true_female": "Bliskiego Starcia",
+              "close_false_female": "Bliskiego Starcia",
+              "agile_true_male": "Zwinnego Starcia",
+              "agile_false_male": "Zwinnego Starcia",
+              "agile_true_female": "Zwinnego Starcia",
+              "agile_false_female": "Zwinnego Starcia",
+              "all_true_male": "Zwinnego Starcia",
+              "all_false_male": "Zwinnego Starcia",
+              "all_true_female": "Zwinnego Starcia",
+              "all_false_female": "Zwinnego Starcia"
+            }
           },
           "unit_male": "Jednostki",
           "unit_female": "Jednostki",
@@ -3764,6 +3833,11 @@
             {
               "if": "custom!skyseason",
               "gender": "male",
+              "mode": "filename"
+            },
+            {
+              "if": "wildhuntdog",
+              "gender": "female",
               "mode": "filename"
             }
           ]
@@ -4534,7 +4608,7 @@
         },
         "ui": {
           "duel": {
-            "title": "Discord-Duell",
+            "title": "Discord Duell",
             "hint": "Sind beim Ablauf des Timers nicht alle in der Lobby, gewinnt niemand (Patt).",
             "host": "Host",
             "guest": "Gast",
@@ -5749,7 +5823,7 @@
         "deck": "nilfgaard",
         "row": "close",
         "strength": "10",
-        "ability": "hero",
+        "ability": "hero bondwitcher",
         "filename": "letho",
         "count": "1"
       },
@@ -8486,7 +8560,9 @@
         "strength": "16",
         "ability": "hero bondwitcher",
         "filename": "TheWitchers",
-        "count": "1"
+        "count": "1",
+        "sfx": "sfx_cardplay/Hocus-pocus Abracadabra Arse blathanna",
+        "sfxvolume": "2.6"
       },
       {
         "name": "Master Twardowski",
@@ -8506,6 +8582,29 @@
             "duration": "1"
           }
         },
+        "isDecoy": true,
+        "isDecoyMath": false
+      },
+      {
+        "name": "Hounds of the Wild Hunt",
+        "id": "1064",
+        "deck": "neutral",
+        "row": "agile",
+        "strength": "2",
+        "ability": "iceshock",
+        "filename": "wildhuntdog",
+        "count": "3",
+        "istrapcard": true
+      },
+      {
+        "name": "Days of Style Guide",
+        "id": "3046",
+        "deck": "sky",
+        "row": "NaR",
+        "strength": "3",
+        "ability": "decoy2 DontPickMeUp",
+        "filename": "styleguide",
+        "count": "1",
         "isDecoy": true,
         "isDecoyMath": false
       }
@@ -8740,8 +8839,8 @@
         "description": ""
       },
       "iceshock": {
-        "name": "Ice Shock",
-        "description": "Lets you pick another unit on the board and steal part of its base power, permanently (a shocked unit never drops below a minimum). A shocked hero first loses its hero status, and Ice Shock becomes a -4 hero instead; later shocks steal power normally."
+        "name": "",
+        "description": ""
       },
       "powergain": {
         "name": "",
@@ -8892,8 +8991,8 @@
         "description": ""
       }
     },
-    "audio_yt_vid_soundtrack": "FTsuevfvQ9w",
-    "audio_yt_vid_soundtrack_volume": 47,
+    "audio_yt_vid_soundtrack": "2Isa4ugEbZI",
+    "audio_yt_vid_soundtrack_volume": 90,
     "tavern_yt_vid": "8o-JI8VRyKo",
     "tavern_yt_volume": 90
   },

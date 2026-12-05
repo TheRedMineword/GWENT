@@ -1599,9 +1599,8 @@ var ability_dict = {
     placed: async (card) => await card.animate("morale"),
   },
   iceshock: {
-    name: "Ice Shock",
-    description:
-      "Lets you pick another unit on the board and steal part of its base power, permanently (a shocked unit never drops below a minimum). A shocked hero first loses its hero status, and Ice Shock becomes a -4 hero instead; later shocks steal power normally.",
+    name: "",
+    description: "",
     placed: async (card) => {
       try {
         const conf = iceshock_conf;
@@ -1622,7 +1621,7 @@ var ability_dict = {
             try {
               picked = await ui.pickBoardCard(
                 cands.map((x) => x.c),
-                conf.pick_title,
+                getUiStrng("iceshock"),
               );
             } catch (err) {
               console.log("[ICESHOCK] board pick failed, using random", err);

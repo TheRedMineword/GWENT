@@ -62,6 +62,7 @@ https://pngtree.com/freebackground/vintage-crinkled-paper-texture-aged-brown-bac
 - Winter Theme: https://www.pexels.com/photo/broken-glass-wallpaper-866351/ https://www.pexels.com/photo/abstract-ice-texture-in-blue-tones-36324707/ https://www.magnific.com/pl/darmowe-wektory/recznie-rysowane-wieniec-swiateczny_11752142.htm https://www.magnific.com/pl/darmowe-zdjecie/tekstura-szarego-dywanu_1189817.htm https://www.magnific.com/pl/darmowe-wektory/tekstura-wody_983693.htm https://unsplash.com/photos/a-close-up-of-a-wooden-floor-with-dark-wood-JqMxVKsw4iM https://www.reddit.com/r/Witcher3/comments/78syii/christmas_in_october_with_geralt/
 - The Witchers (joke card): https://www.reddit.com/r/witcher/comments/6ms22z/grealt_lambert_and_eskel_yennefer_dress_cosplay/
 - Master Twardowski: Autorstwa Michał Kluczewski – "Tygodnik Ilustrowany" 1876, nr 21, Domena publiczna, https://commons.wikimedia.org/wiki/Special:Redirect/page/58881430
+- Hound of wild hunt: https://witcher.fandom.com/wiki/Hound_of_the_Wild_Hunt
 > Some card/mechanics/assets are used from other project like this (For example: RandomPianist/gwent-classic-v3.1, other similar project are mentioned at start of this copyright notice)
 
 

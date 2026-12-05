@@ -762,7 +762,7 @@ motheraurora: "AURORA"
   },
   ui: {
     duel: {
-      title: "Discord-Duell",
+      title: "Discord Duell",
       hint: "Sind beim Ablauf des Timers nicht alle in der Lobby, gewinnt niemand (Patt).",
       host: "Host",
       guest: "Gast",
