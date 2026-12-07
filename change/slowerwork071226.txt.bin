@@ -1,0 +1,38 @@
+<small_text.text>
+NEWS / DELAY
+</small_text.text>
+
+<images.logo>
+img/web/logo_round.png
+</images.logo>
+
+<images.banner>
+img/web/bar.png
+</images.banner>
+
+<box.lines_outline_hex>
+#aaad80
+</box.lines_outline_hex>
+
+<box.title>
+Slower work rate
+</box.title>
+
+<box.text>
+Hello everyone!
+This is short message
+Lately I lack time to do bigger Gwent update that I prommised to do with the Witcher Forcess faction and other things from to-do list
+I don't know when I find this time window to do all that once and for all, but I will try my best
+
+In the meantime, be patient, only a few more days!</box.text>
+<button.name>
+CONTINUE
+</button.name>
+
+<load.text>
+<l>INCOMING DEV LOG!</l>
+</load.text>
+
+<load.duration_ms>
+3000
+</load.duration_ms>
