@@ -314,7 +314,7 @@
       return o;
     };
 
-    if (MOTD.SHOW_THEMES)
+    if (MOTD.SHOW_THEMES && d.show_board_theme !== false)
       for (const x of Array.isArray(d.themes) ? d.themes : []) {
         const from = Date.parse(x.from),
           to = Date.parse(x.to);
@@ -430,23 +430,54 @@
           num(pr.appear_hours_before, num(mc.appear_hours_before, 48)) * HOUR;
         const after =
           num(pr.visible_hours_after, num(mc.visible_hours_after, 30)) * HOUR;
+        const flag = (name) => mc[name] !== false && pr[name] !== false;
+        const astroOn = flag("show_astral_event");
+        const cardOn = flag("show_card_duration");
+        const cardBefore =
+          num(pr.card_hours_before, num(mc.card_hours_before, 30)) * HOUR;
+        const cardAfter =
+          num(pr.card_hours_after, num(mc.card_hours_after, 30)) * HOUR;
+        const nm = pr.name || (key === "newmoon" ? "New Moon" : "Full Moon");
+        const ic = pr.icon || (key === "newmoon" ? "🌑" : "🌕");
         for (let k = k0 - 1; k <= k0 + 2; k++) {
           const at = MOON.phaseTime(k, PH[key]);
-          out.push({
-            from: at,
-            to: at,
-            name: pr.name || (key === "newmoon" ? "New Moon" : "Full Moon"),
-            icon: pr.icon || (key === "newmoon" ? "🌑" : "🌕"),
-            before,
-            after,
-            lines: L(
-              { before: pr.line_before, after: pr.line_after },
-              {
-                before: "{icon} {name} rises in {left}",
-                after: "{icon} " + (mc.expired || "Astral event has occurred"),
-              },
-            ),
-          });
+          // astral event: counts down to the real moon phase
+          if (astroOn)
+            out.push({
+              from: at,
+              to: at,
+              name: nm,
+              icon: ic,
+              before,
+              after,
+              lines: L(
+                { before: pr.line_before, after: pr.line_after },
+                {
+                  before: "{icon} {name} rises in {left}",
+                  after: "{icon} " + (mc.expired || "Astral event has occurred"),
+                },
+              ),
+            });
+          // card duration: card window = phase - card_hours_before .. phase + card_hours_after
+          if (cardOn)
+            out.push({
+              from: at - cardBefore,
+              to: at + cardAfter,
+              name: nm,
+              icon: ic,
+              before: Math.max(0, before - cardBefore),
+              after: 0,
+              lines: L(
+                {
+                  before: pr.card_line_before ?? mc.card_line_before,
+                  active: pr.card_line_active ?? mc.card_line_active,
+                },
+                {
+                  before: "{icon} {name} card available in {left}",
+                  active: "{icon} {name} card leaves in {left}",
+                },
+              ),
+            });
         }
       }
     }
