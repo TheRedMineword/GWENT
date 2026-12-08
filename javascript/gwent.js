@@ -2699,7 +2699,13 @@ class CardContainer {
 
   // Removes a card from the container along with its associated HTML element.
   removeCard(card, index) {
-    console.log("REMOVE CARD", card, index);
+    console.log(
+      "REMOVE CARD",
+      JSON.stringify(card?.name || card),
+      index,
+      hand?.length,
+      new Error().stack?.split("\n").slice(1, 4).join(" | "),
+    );
     if (this.cards.length === 0)
       throw "Cannot draw from empty " + this.constructor.name;
     card = this.cards.splice(

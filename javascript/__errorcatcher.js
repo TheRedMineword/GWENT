@@ -72,23 +72,92 @@ let error_strings = {
   sending_title: "Sending Report",
   steps: {
     screenshot: "Taking Screenshot",
+    browser: "Checking Browser",
     logs: "Reading Logs",
     connect: "Connecting to Server",
     send: "Sending Report",
     response: "Server Response",
   },
   done: "Report sent. Thank you!",
-  failed: "Failed to send raport: ",
+  failed: "Failed to send report: ",
+  minimal_note:
+    "If you close this window without sending a report, only the error message, where it happened in the code and your browser's capabilities are sent automatically (no logs, screenshot or player data).",
+  contact_title: "Send Report",
+  contact_intro:
+    "Optional: leave a way to reach you if we need more details. This is encrypted on the server and only developers can open it.",
+  contact_label:
+    "Contact (optional) - e-mail, GitHub, Discord or anything else",
+  contact_hint:
+    "You do not have to fill anything in. The report also includes your browser capabilities (what it can and can not run) and basic game state - never passwords.",
+  custom_title: "Report a Bug",
+  custom_intro:
+    "Describe the problem you ran into. A screenshot, logs and basic game state are included automatically so the developers can find it.",
+  message_label: "What happened? (optional)",
+  message_label_required: "What happened?",
+  message_placeholder:
+    "Describe what you did, what you expected and what happened instead...",
+  include_browser: "Include browser information",
+  invalid_field: "Please check the highlighted field.",
+  btn_continue: "Send Report",
+  result_title: "Report Sent",
+  result_id: "Report ID",
+  result_password: "Report password",
+  result_keep:
+    "Keep the ID and the password. Developer answers are published encrypted and only this password can open them.",
+  result_where:
+    "To check for an answer, open the downloaded report file, or in the game go to: ☰ menu → Player Settings → Bug Reports.",
+  btn_download: "Download report file",
+  btn_copy: "Copy",
+  contact_warning:
+    "You left contact details. Developers will NEVER ask you for passwords or any other private information, and every real message will mention your bug report ID: %s. Ignore anything else.",
+  dl: {
+    title: "GWENT bug report",
+    intro:
+      "Keep this file. It lets you check whether the developers answered your report.",
+    id: "Report ID",
+    password: "Password",
+    mirrors: "Answer mirrors",
+    check: "Check for an answer",
+    checking: "Checking…",
+    nothing: "No answer yet. Try again later.",
+    unreachable: "Could not reach this mirror.",
+    state: "State",
+    accepted: "Accepted",
+    tags: "Tags",
+    message: "Message from the developers",
+    wrong: "The message could not be decrypted (wrong password?).",
+    warning:
+      "Developers will NEVER ask you for passwords or private data. Real messages always mention bug report ID %s.",
+    placeholder: "(placeholder - this mirror does not exist yet)",
+  },
+};
+const brDeepMerge = (base, over) => {
+  if (!over || typeof over !== "object") return base;
+  for (const k of Object.keys(over)) {
+    if (
+      over[k] &&
+      typeof over[k] === "object" &&
+      !Array.isArray(over[k]) &&
+      base[k] &&
+      typeof base[k] === "object"
+    )
+      brDeepMerge(base[k], over[k]);
+    else base[k] = over[k];
+  }
+  return base;
 };
 try {
-  error_strings = deepClone(getTranslation("ui_error_strings"));
+  brDeepMerge(error_strings, deepClone(getTranslation("ui_error_strings")));
   console.log("error strings is now:", error_strings);
 } catch (e) {
   // console.error("error strings", e)
 }
 
-const MAX_LOGS = 300;
+const MAX_LOGS = 500;
+const MAX_POST_LOGS = 300;
+const POST_ERROR_MS = 20000;
 const MAX_LOG_LEN = 2000;
+const MAX_PLAYER_MESSAGE = 4000;
 const MAX_STORE_CHARS = 200000;
 const LOGS_KEY = "game_logs";
 const ERRORS_KEY = "game_errors";
@@ -309,6 +378,7 @@ const ERRORS_KEY = "game_errors";
   let logSeq = 0; // increasing id, lets us find "logs after the error"
   // error object -> { before: copy of logs at crash time, seq: last log id }
   const errorMeta = new WeakMap();
+  const activeMetas = new Set(); // errors that are still collecting "after" lines
 
   // write to storage; on quota/size problems keep halving the buffer
   function persistLogs() {
@@ -342,13 +412,18 @@ const ERRORS_KEY = "game_errors";
   function pushLog(level, args) {
     let text = args.map(safeStr).join(" ");
     if (text.length > MAX_LOG_LEN) text = text.slice(0, MAX_LOG_LEN) + "…";
-    logBuffer.push({
+    const entry = {
       seq: ++logSeq,
       level,
       text,
       time: new Date().toISOString(),
-    });
+    };
+    logBuffer.push(entry);
     if (logBuffer.length > MAX_LOGS) logBuffer = logBuffer.slice(-MAX_LOGS);
+    // lines after an error go to that error's own buffer, so the ring buffer
+    // eviction (or a busy game) can never push them out of the report
+    for (const m of activeMetas)
+      if (m.after.length < MAX_POST_LOGS) m.after.push(entry);
     scheduleSave();
   }
 
@@ -421,7 +496,25 @@ const ERRORS_KEY = "game_errors";
     _record(error, force = false) {
       // instant copy of the logs that exist right now, taken before our own
       // "[Game Error]" line is added, so the report shows what led to the crash
-      errorMeta.set(error, { before: logBuffer.slice(), seq: logSeq });
+      const meta = {
+        before: logBuffer.slice(),
+        seq: logSeq,
+        after: [],
+        until: Date.now() + POST_ERROR_MS,
+      };
+      errorMeta.set(error, meta);
+      activeMetas.add(meta);
+      setTimeout(() => activeMetas.delete(meta), POST_ERROR_MS);
+      // a crashed game is often silent, so write state snapshots after the error
+      // so the report is never "300 lines before, nothing after"
+      [0, 1000, 3000, 7000, 14000].forEach((ms) =>
+        setTimeout(() => {
+          try {
+            const v = typeof BREnv !== "undefined" ? BREnv.gameVars() : {};
+            pushLog("probe", [`[probe +${ms}ms]`, JSON.stringify(v)]);
+          } catch (_) {}
+        }, ms),
+      );
 
       this.errors.push(error);
       console.error("[Game Error]", error);
@@ -533,7 +626,7 @@ const ERRORS_KEY = "game_errors";
   box-shadow:0 10px 40px rgba(0,0,0,.6)}
 #__ec_title{background:linear-gradient(#85652f,#6f5226);color:#f3e8cd;text-align:center;
   font-weight:bold;font-size:20px;padding:14px}
-#__ec_body{padding:18px 22px;font-size:15px;line-height:1.4}
+#__ec_body{padding:18px 22px;font-size:15px;line-height:1.4;max-height:60vh;overflow:auto}
 #__ec_detail{margin-top:10px;font:12px monospace;background:rgba(0,0,0,.08);
   border-radius:4px;padding:6px 8px;max-height:90px;overflow:auto;white-space:pre-wrap;word-break:break-word}
 #__ec_btns{display:flex;flex-direction:column;gap:10px;padding:0 22px 20px}
@@ -541,6 +634,15 @@ const ERRORS_KEY = "game_errors";
   font:bold 17px Georgia,serif;padding:10px;cursor:pointer}
 .__ec_btn:hover{background:#8d6b35}
 .__ec_btn:disabled{background:#8b8672;color:#b5b09c;cursor:default}
+.__ec_small{margin-top:8px;font-size:12px;opacity:.75}
+.__ec_l{display:block;margin-top:8px;font-size:13px}
+.__ec_in{display:block;width:100%;box-sizing:border-box;margin-top:3px;padding:6px;font:14px Georgia,serif;
+  background:#f6f0de;border:1px solid #7a5c2e;border-radius:4px;color:#3b2a10}
+.__ec_in.bad{outline:2px solid #a33}
+textarea.__ec_in{resize:vertical;min-height:90px}
+.__ec_kv{margin-top:8px}.__ec_kv b{display:block;font-size:12px;opacity:.8}
+.__ec_kv code{display:block;font:15px monospace;background:rgba(0,0,0,.1);padding:5px 7px;border-radius:4px;user-select:all;word-break:break-all}
+.__ec_warn{margin-top:10px;padding:8px;border:1px solid #a33;border-radius:5px;background:rgba(170,51,51,.1);font-size:13px}
 #__ec_steps{list-style:none;margin:0;padding:0}
 #__ec_steps li{padding:5px 0 5px 28px;position:relative;opacity:.45}
 #__ec_steps li.active,#__ec_steps li.done,#__ec_steps li.fail{opacity:1}
@@ -587,6 +689,7 @@ const ERRORS_KEY = "game_errors";
           <div>${esc(text)}</div>
           ${detail ? `<div id="__ec_detail">${esc(detail)}</div>` : ""}
           <div style="margin-top:12px"><b>${esc(error_strings.ask)}</b></div>
+          <div class="__ec_small">${esc(error_strings.minimal_note)}</div>
         </div>
         <div id="__ec_btns">
           <button class="__ec_btn" id="__ec_send">${esc(error_strings.btn_send)}</button>
@@ -596,9 +699,19 @@ const ERRORS_KEY = "game_errors";
       </div>`;
     document.body.appendChild(overlay);
 
-    $("__ec_close").onclick = () => overlay.remove();
-    $("__ec_reload").onclick = () => location.reload();
-    $("__ec_send").onclick = () => sendReport(error);
+    prefetchReportUrl();
+    $("__ec_close").onclick = () => {
+      sendMinimal(error);
+      overlay.remove();
+    };
+    $("__ec_reload").onclick = async () => {
+      await Promise.race([
+        sendMinimal(error),
+        new Promise((r) => setTimeout(r, 1500)),
+      ]);
+      location.reload();
+    };
+    $("__ec_send").onclick = () => showContactForm(error);
 
     try {
       comp_and_send(
@@ -692,8 +805,7 @@ const ERRORS_KEY = "game_errors";
       text: "// error",
       time: error?.time || new Date().toISOString(),
     };
-    const after = logBuffer.filter((l) => l.seq > meta.seq);
-    return [...meta.before, marker, ...after];
+    return [...meta.before, marker, ...meta.after];
   }
 
   function readLogs(error) {
@@ -709,63 +821,230 @@ const ERRORS_KEY = "game_errors";
     }
   }
 
-  async function sendReport(error) {
+  // ---- one-time report url. Prefetched when the crash window opens so that
+  // "Close" / "Reload" can still send the minimal report without waiting. ----
+  let urlCache = null;
+  async function fetchReportUrl() {
+    const initRes = await fetch(REPORT_INIT_URL, { method: "POST" });
+    if (!initRes.ok) throw new Error("HTTP " + initRes.status);
+    const initText = await initRes.text();
+    let url;
+    try {
+      const j = JSON.parse(initText);
+      url = typeof j === "string" ? j : j.url;
+    } catch (_) {
+      url = initText.trim();
+    }
+    if (!url) throw new Error("Server did not return a URL");
+    return url;
+  }
+  function prefetchReportUrl() {
+    if (urlCache && Date.now() - urlCache.at < 80000) return;
+    urlCache = { at: Date.now(), p: fetchReportUrl() };
+    urlCache.p.catch(() => {});
+  }
+  function takeReportUrl() {
+    // tokens are one-time, the cache is emptied on use (server ttl is 2 min)
+    if (!urlCache || Date.now() - urlCache.at >= 80000) prefetchReportUrl();
+    const p = urlCache.p;
+    urlCache = null;
+    return p;
+  }
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const prettyId = (id) =>
+    String(id).replace(/^(.{4})(.{4})(.{4})$/, "$1-$2-$3");
+
+  // ---- minimal report: error message + source + browser capabilities only ----
+  const minimalDone = new WeakSet();
+  let fullSent = false;
+  async function sendMinimal(error) {
+    if (fullSent || minimalDone.has(error)) return;
+    minimalDone.add(error);
+    try {
+      const url = await takeReportUrl();
+      const env = typeof BREnv !== "undefined" ? BREnv.collectSync() : {};
+      fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        keepalive: true, // survives location.reload()
+        body: JSON.stringify({
+          mode: "minimal",
+          error: {
+            type: error.type,
+            message: error.message,
+            source: error.source,
+            line: error.line,
+            column: error.column,
+            time: error.time,
+          },
+          browser: env.browser
+            ? { browser: env.browser, features: env.features }
+            : null,
+        }),
+      }).catch(() => {});
+    } catch (e) {
+      orig.warn("[ErrorCatcher] minimal report failed", e);
+    }
+  }
+
+  // ---- message + optional contact form ----
+  // opts.custom: opened by submitCustomBugReport() (no crash), the message is required
+  function showContactForm(error, opts = {}) {
+    const custom = !!opts.custom;
+    $("__ec_title").textContent = custom
+      ? error_strings.custom_title
+      : error_strings.contact_title;
+    $("__ec_body").innerHTML = `
+      ${custom ? `<div>${esc(error_strings.custom_intro)}</div>` : ""}
+      <label class="__ec_l">${esc(custom ? error_strings.message_label_required : error_strings.message_label)}
+        <textarea id="__ec_msg" class="__ec_in" rows="5" maxlength="${MAX_PLAYER_MESSAGE}" spellcheck="true" placeholder="${esc(error_strings.message_placeholder).replace(/"/g, "&quot;")}"></textarea></label>
+      <div class="__ec_small" id="__ec_msgerr" style="color:#a33" hidden></div>
+      <div style="margin-top:12px">${esc(error_strings.contact_intro)}</div>
+      <label class="__ec_l">${esc(error_strings.contact_label)}
+        <input id="__ec_contact" class="__ec_in" type="text" maxlength="150" autocomplete="off" spellcheck="false"></label>
+      <label class="__ec_l"><input id="__ec_inc_browser" type="checkbox" checked> ${esc(error_strings.include_browser)}</label>
+      <div class="__ec_small">${esc(error_strings.contact_hint)}</div>`;
+    $("__ec_btns").innerHTML = `
+      <button class="__ec_btn" id="__ec_go">${esc(error_strings.btn_continue)}</button>
+      <button class="__ec_btn" id="__ec_close3">${esc(error_strings.btn_close)}</button>`;
+    $("__ec_close3").onclick = () => {
+      if (!custom) sendMinimal(error);
+      $("__ec_overlay")?.remove();
+    };
+    $("__ec_go").onclick = () => {
+      const msgEl = $("__ec_msg");
+      const message = msgEl.value.trim().slice(0, MAX_PLAYER_MESSAGE);
+      if (custom && !message) {
+        msgEl.classList.add("bad");
+        const er = $("__ec_msgerr");
+        er.textContent = error_strings.invalid_field;
+        er.hidden = false;
+        msgEl.focus();
+        return;
+      }
+      sendReport(error, {
+        contact: $("__ec_contact").value.trim(),
+        message,
+        includeBrowser: $("__ec_inc_browser").checked,
+        custom,
+      });
+    };
+  }
+
+  // Popup for a player-written report, no error needed:   submitCustomBugReport()
+  // Returns false if another error/report window is already open.
+  function submitCustomBugReport() {
+    if ($("__ec_overlay")) return false;
+    const error = {
+      type: "Custom",
+      message: "Player submitted a custom bug report",
+      source: "manual",
+      line: 0,
+      column: 0,
+      time: new Date().toISOString(),
+    };
+    whenBodyReady(() => {
+      if ($("__ec_overlay")) return;
+      injectStyle();
+      const overlay = document.createElement("div");
+      overlay.id = "__ec_overlay";
+      overlay.innerHTML = `<div id="__ec_box"><div id="__ec_title"></div><div id="__ec_body"></div><div id="__ec_btns"></div></div>`;
+      document.body.appendChild(overlay);
+      prefetchReportUrl();
+      showContactForm(error, { custom: true });
+      $("__ec_msg")?.focus();
+    });
+    return true;
+  }
+
+  // ---- full report ----
+  async function sendReport(error, opts = {}) {
     showProgress();
+    if (!opts.custom) fullSent = true; // custom reports must not block the automatic minimal reports
     let failed = null;
+    const result = {};
+    const contact = opts.contact || ""; // one string, the server works out what it is
     try {
       // 1. screenshot
       setStep("screenshot", "active");
       const screenshot = await takeScreenshot();
       setStep("screenshot", screenshot.attached ? "done" : "fail");
 
-      // 2. logs
+      // 2. browser capabilities + essential game variables
+      setStep("browser", "active");
+      let env = null;
+      if (opts.includeBrowser !== false && typeof BREnv !== "undefined")
+        env = await BREnv.collect().catch(() => null);
+      setStep("browser", "done");
+
+      // 3. logs (give the post-error lines a moment to arrive)
       setStep("logs", "active");
+      const meta = errorMeta.get(error);
+      if (meta && Date.now() < meta.until) await sleep(900);
       const logs = readLogs(error);
       setStep("logs", logs.attached ? "done" : "fail");
 
-      // 3. ask the server where to send the report
+      // 4. ask the server where to send the report
       setStep("connect", "active");
-      const initRes = await fetch(REPORT_INIT_URL, { method: "POST" });
-      if (!initRes.ok) throw new Error("HTTP " + initRes.status);
-      const initText = await initRes.text();
       let url;
       try {
-        const j = JSON.parse(initText);
-        url = typeof j === "string" ? j : j.url;
+        url = await takeReportUrl();
       } catch (_) {
-        url = initText.trim();
+        url = await fetchReportUrl(); // prefetched token was missing / expired
       }
-      if (!url) throw new Error("Server did not return a URL");
       setStep("connect", "done");
 
-      // 4. send the report
+      // 5. send
       setStep("send", "active");
-      var player_data_errors = {
-        op_player: { me_id: playerId ?? null, me_flag: country ?? null },
-        names: players ?? null,
-        lang: lang_hash ?? lang ?? null,
-      };
-      const body = {
-        logs,
-        screenshot,
-        error,
-        player_data:
-          typeof player_data_errors !== "undefined" ? player_data_errors : null,
-      };
+      let player_data = null;
+      try {
+        player_data = {
+          op_player: { me_id: playerId ?? null, me_flag: country ?? null },
+          names: players ?? null,
+          lang: lang_hash ?? lang ?? null,
+        };
+      } catch (_) {}
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({
+          mode: "full",
+          custom: !!opts.custom,
+          player_message: String(opts.message || "").slice(
+            0,
+            MAX_PLAYER_MESSAGE,
+          ), // -> playersays.txt on discord
+          logs,
+          screenshot,
+          error,
+          player_data,
+          browser: env
+            ? {
+                browser: env.browser,
+                features: env.features,
+                extras: env.extras,
+              }
+            : null,
+          game_vars: env ? env.game : null,
+          contact,
+        }),
       });
       if (!res.ok || !res.body) throw new Error("HTTP " + res.status);
       setStep("send", "done");
 
-      // 5. read the streamed response until STOP
+      // 6. read the streamed response until STOP ("@@key=value" lines are data, not text)
       setStep("response", "active");
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buf = "";
       let stopped = false;
+      const handle = (line) => {
+        if (line === "STOP") return (stopped = true);
+        const m = /^@@(\w+)=(.*)$/.exec(line);
+        if (m) result[m[1]] = m[2];
+        else streamLine(line);
+      };
       while (!stopped) {
         const { value, done } = await reader.read();
         if (done) break;
@@ -775,15 +1054,11 @@ const ERRORS_KEY = "game_errors";
         for (const raw of lines) {
           const line = raw.trim();
           if (!line) continue;
-          if (line === "STOP") {
-            stopped = true;
-            break;
-          }
-          streamLine(line);
+          handle(line);
+          if (stopped) break;
         }
       }
-      if (!stopped && buf.trim() && buf.trim() !== "STOP")
-        streamLine(buf.trim());
+      if (!stopped && buf.trim()) handle(buf.trim());
       try {
         reader.cancel();
       } catch (_) {}
@@ -799,10 +1074,327 @@ const ERRORS_KEY = "game_errors";
       const b = $("__ec_close2");
       if (b) b.disabled = false;
     }
+    if (!failed && result.id) showResult(result, contact.length > 0);
     return !failed;
   }
 
+  // ---- result screen + downloadable report file ----
+  function showResult(result, hasContact) {
+    $("__ec_title").textContent = error_strings.result_title;
+    $("__ec_body").innerHTML = `
+      <div class="__ec_kv"><b>${esc(error_strings.result_id)}</b><code>${esc(prettyId(result.id))}</code></div>
+      <div class="__ec_kv"><b>${esc(error_strings.result_password)}</b><code>${esc(result.pw || "")}</code></div>
+      <div class="__ec_small">${esc(error_strings.result_keep)}</div>
+      <div class="__ec_kv">${esc(error_strings.result_where)}</div>
+      ${hasContact ? `<div class="__ec_warn">${esc(error_strings.contact_warning.replace("%s", prettyId(result.id)))}</div>` : ""}`;
+    $("__ec_btns").innerHTML = `
+      <button class="__ec_btn" id="__ec_dl">${esc(error_strings.btn_download)}</button>
+      <button class="__ec_btn" id="__ec_close4">${esc(error_strings.btn_close)}</button>`;
+    $("__ec_dl").onclick = () => downloadReportFile(result);
+    $("__ec_close4").onclick = () => $("__ec_overlay")?.remove();
+    saveReport(result); // for the in-game report menu
+    downloadReportFile(result); // once automatically, the button is there if the browser blocked it
+  }
+
+  function _reportFilePage(D) {
+    const $ = (i) => document.getElementById(i);
+    const enc = new TextEncoder(),
+      dec = new TextDecoder();
+    const get = (base, rel) =>
+      fetch(base.replace(/\/+$/, "") + "/" + rel + "?_=" + Date.now(), {
+        cache: "no-store",
+      });
+    async function decrypt(txt) {
+      const bytes = decodeToBytes(txt);
+      const base = await crypto.subtle.importKey(
+        "raw",
+        enc.encode(D.pw),
+        "PBKDF2",
+        false,
+        ["deriveKey"],
+      );
+      const key = await crypto.subtle.deriveKey(
+        {
+          name: "PBKDF2",
+          salt: bytes.slice(1, 17),
+          iterations: 200000,
+          hash: "SHA-256",
+        },
+        base,
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["decrypt"],
+      );
+      return dec.decode(
+        await crypto.subtle.decrypt(
+          {
+            name: "AES-GCM",
+            iv: bytes.slice(17, 29),
+            additionalData: enc.encode(D.id),
+          },
+          key,
+          bytes.slice(29),
+        ),
+      );
+    }
+    async function check() {
+      const out = $("out"),
+        msg = $("msg");
+      out.textContent = D.s.checking;
+      msg.textContent = "";
+      let nothing = false;
+      for (const m of D.mirrors) {
+        try {
+          const r = await get(m, "responses/" + D.id + ".json");
+          if (r.status === 404) {
+            nothing = true;
+            continue;
+          }
+          if (!r.ok) continue;
+          const st = await r.json();
+          let text = "";
+          if (
+            typeof st.message === "string" &&
+            /^messages\/[0-9A-F]{12}\.txt$/.test(st.message)
+          ) {
+            const mr = await get(m, st.message);
+            if (!mr.ok) continue; // message not on this mirror yet, try the next one
+            try {
+              text = D.s.message + ":\n" + (await decrypt(await mr.text()));
+            } catch (e) {
+              text = D.s.wrong;
+            }
+          }
+          out.textContent = [
+            D.s.state + ": " + st.state,
+            D.s.accepted +
+              ": " +
+              (st.accepted === null ? "?" : st.accepted ? "yes" : "no"),
+            D.s.tags + ": " + ((st.tags || []).join(", ") || "-"),
+          ].join("\n");
+          msg.textContent = text;
+          return;
+        } catch (e) {
+          /* network error: next mirror */
+        }
+      }
+      out.textContent = nothing ? D.s.nothing : D.s.unreachable;
+    }
+    D.mirrors.forEach((m) => {
+      const row = document.createElement("div");
+      const code = document.createElement("code");
+      code.textContent = m;
+      row.append(code);
+      if (/\.invalid(\/|$)/.test(m)) {
+        const n = document.createElement("small");
+        n.textContent = D.s.placeholder;
+        row.append(n);
+      }
+      $("mirrors").append(row);
+    });
+    $("check").onclick = check;
+  }
+
+  function buildReportFileHtml(result) {
+    const s = error_strings.dl;
+    const D = {
+      id: result.id,
+      pw: result.pw,
+      created: result.created,
+      mirrors: [result.mirror1, result.mirror2].filter(Boolean),
+      s,
+    };
+    const data = JSON.stringify(D).replace(/</g, "\\u003c");
+    const dlWarn = s.warning.replace("%s", prettyId(result.id));
+    return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(s.title)} ${esc(prettyId(result.id))}</title>
+<style>body{font:15px Georgia,serif;max-width:640px;margin:2em auto;padding:0 1em;background:#1d1a14;color:#ece3cc}
+code{display:block;background:#0006;padding:6px 8px;border-radius:4px;margin:4px 0;word-break:break-all;user-select:all}
+button{font:inherit;margin:4px 0;padding:6px 10px;background:#7a5c2e;color:#f3e8cd;border:1px solid #5a4220;border-radius:5px;cursor:pointer}
+.m{margin:8px 0}.w{margin-top:1.2em;padding:8px;border:1px solid #a33;border-radius:5px}pre{white-space:pre-wrap}</style></head><body>
+<h1>${esc(s.title)}</h1><p>${esc(s.intro)}</p>
+<b>${esc(s.id)}</b><code>${esc(prettyId(result.id))}</code>
+<b>${esc(s.password)}</b><code>${esc(result.pw || "")}</code>
+<h3>${esc(s.mirrors)}</h3><div id="mirrors"></div><button id="check">${esc(s.check)}</button><pre id="out"></pre><pre id="msg"></pre>
+<div class="w">${esc(dlWarn)}</div>
+<script>${BRCodec.decoderSource()}
+(${_reportFilePage.toString()})(${data});</script></body></html>`;
+  }
+
+  function downloadReportFile(result) {
+    try {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob([buildReportFileHtml(result)], { type: "text/html" }),
+      );
+      a.download = `gwent-bugreport-${result.id}.html`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    } catch (e) {
+      orig.error("[ErrorCatcher] could not build the report file", e);
+    }
+  }
+
+  // ---- saved reports: lets an in-game menu list "my reports" and check for answers ----
+  const SAVED_KEY = "gwent_bug_reports";
+  function savedReports() {
+    try {
+      const l = JSON.parse(localStorage.getItem(SAVED_KEY) || "[]");
+      return Array.isArray(l) ? l : [];
+    } catch (_) {
+      return [];
+    }
+  }
+  function saveReport(result) {
+    try {
+      const entry = {
+        id: result.id,
+        pw: result.pw,
+        created: result.created,
+        mirrors:
+          result.mirrors || [result.mirror1, result.mirror2].filter(Boolean),
+      };
+      const l = savedReports().filter((x) => x.id !== entry.id);
+      l.unshift(entry);
+      localStorage.setItem(SAVED_KEY, JSON.stringify(l.slice(0, 20)));
+    } catch (_) {}
+  }
+  async function decryptMessage(txt, id, pw) {
+    const enc = new TextEncoder();
+    const bytes = BRCodec.decodeToBytes(txt);
+    const base = await crypto.subtle.importKey(
+      "raw",
+      enc.encode(pw),
+      "PBKDF2",
+      false,
+      ["deriveKey"],
+    );
+    const key = await crypto.subtle.deriveKey(
+      {
+        name: "PBKDF2",
+        salt: bytes.slice(1, 17),
+        iterations: 200000,
+        hash: "SHA-256",
+      },
+      base,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["decrypt"],
+    );
+    const pt = await crypto.subtle.decrypt(
+      {
+        name: "AES-GCM",
+        iv: bytes.slice(17, 29),
+        additionalData: enc.encode(id),
+      },
+      key,
+      bytes.slice(29),
+    );
+    return new TextDecoder().decode(pt);
+  }
+  // checkReport("606C-7BCA-0ABC")  or  checkReport(entry)
+  //  -> { found:true, status, message, mirror } | { found:false, nothing:true (no answer yet) | false (mirrors unreachable) }
+  async function checkReport(which) {
+    const e =
+      typeof which === "string"
+        ? savedReports().find(
+            (x) => x.id === which.replace(/-/g, "").toUpperCase(),
+          )
+        : which;
+    if (!e) throw new Error("unknown report");
+    let nothing = false;
+    for (const m of e.mirrors) {
+      try {
+        const base = m.replace(/\/+$/, "");
+        const r = await fetch(
+          `${base}/responses/${e.id}.json?_=${Date.now()}`,
+          { cache: "no-store" },
+        );
+        if (r.status === 404) {
+          nothing = true;
+          continue;
+        }
+        if (!r.ok) continue;
+        const status = await r.json();
+        let message = null;
+        if (
+          typeof status.message === "string" &&
+          /^messages\/[0-9A-F]{12}\.txt$/.test(status.message)
+        ) {
+          const mr = await fetch(`${base}/${status.message}?_=${Date.now()}`, {
+            cache: "no-store",
+          });
+          if (!mr.ok) continue;
+          try {
+            message = await decryptMessage(await mr.text(), e.id, e.pw);
+          } catch (_) {
+            status.decryptFailed = true;
+          }
+        }
+        return { found: true, status, message, mirror: m };
+      } catch (_) {
+        /* next mirror */
+      }
+    }
+    return { found: false, nothing };
+  }
+  // where answers live: the server tells us (/api/bug-report/version), else reuse a saved report's mirrors
+  async function bugMirrors() {
+    try {
+      const init = String(REPORT_INIT_URL);
+      const u = /\/init\/?$/.test(init)
+        ? init.replace(/\/init\/?$/, "/version")
+        : new URL(init, location.href).origin + "/api/bug-report/version";
+      const r = await fetch(u, { cache: "no-store" });
+      if (r.ok) {
+        const j = await r.json();
+        const m = (Array.isArray(j.mirrors) ? j.mirrors : []).filter(
+          (x) => typeof x === "string" && /^https:\/\//.test(x),
+        );
+        if (m.length) return m;
+      }
+    } catch (_) {}
+    const s = savedReports().find((x) => x.mirrors && x.mirrors.length);
+    return s ? s.mirrors.slice() : [];
+  }
+  // addReport("697E-3D81-5B55", "MF3F-5D05-8N37-P8FW-BQ5V") -> saved entry. Throws Error with .code:
+  // "bad_id" | "bad_pw" | "no_mirrors"
+  async function addReport(id, pw) {
+    const fail = (code) => Object.assign(new Error(code), { code });
+    id = String(id || "")
+      .replace(/[\s-]/g, "")
+      .toUpperCase();
+    if (!/^[0-9A-F]{12}$/.test(id)) throw fail("bad_id");
+    let p = String(pw || "")
+      .replace(/[\s-]/g, "")
+      .toUpperCase();
+    if (!p) throw fail("bad_pw");
+    if (p.length === 20) p = p.replace(/(.{4})(?=.)/g, "$1-"); // same shape as generated passwords
+    const old = savedReports().find((x) => x.id === id);
+    const mirrors =
+      old && old.mirrors && old.mirrors.length
+        ? old.mirrors
+        : await bugMirrors();
+    if (!mirrors.length) throw fail("no_mirrors");
+    saveReport({ id, pw: p, created: (old && old.created) || null, mirrors });
+    return savedReports().find((x) => x.id === id);
+  }
+  ErrorCatcher.addReport = addReport;
+  ErrorCatcher.savedReports = savedReports; // [{id, pw, created, mirrors}] newest first
+  ErrorCatcher.checkReport = checkReport;
+  ErrorCatcher.forgetReport = (id) => {
+    try {
+      localStorage.setItem(
+        SAVED_KEY,
+        JSON.stringify(savedReports().filter((x) => x.id !== id)),
+      );
+    } catch (_) {}
+  };
   ErrorCatcher.sendReport = sendReport;
+  ErrorCatcher.submitCustomBugReport = submitCustomBugReport;
+  window.submitCustomBugReport = submitCustomBugReport; // global: submitCustomBugReport()
 
   console.log("[ErrorCatcher] Global error monitoring enabled.");
 })();
@@ -831,3 +1423,240 @@ async function gamesoftlock() {
     );
   } catch (e) {}
 }
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.BRCodec = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  const DEFAULT_SEED = "gwent-br-v1";
+
+  function _tables(seed) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < seed.length; i++) {
+      h ^= seed.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    const rnd = () => {
+      h = (h + 0x6d2b79f5) >>> 0;
+      let t = h;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const perm = new Uint16Array(16384);
+    for (let i = 0; i < 16384; i++) perm[i] = i;
+    for (let i = 16383; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      const t = perm[i];
+      perm[i] = perm[j];
+      perm[j] = t;
+    }
+    const inv = new Uint16Array(16384);
+    for (let i = 0; i < 16384; i++) inv[perm[i]] = i;
+    const ks = (n) => {
+      const o = new Uint8Array(n);
+      for (let i = 0; i < n; i++) o[i] = Math.floor(rnd() * 256);
+      return o;
+    };
+    return { perm, inv, ks };
+  }
+
+  function decodeToBytes(str, seed) {
+    str = String(str).replace(/\s+/g, "");
+    if (str.length < 2) throw new Error("codec: too short");
+    const pad = str.charCodeAt(0) - 0x3041;
+    const sum0 = str.charCodeAt(1) - 0x30a1;
+    if (pad < 0 || pad > 13 || sum0 < 0 || sum0 > 85)
+      throw new Error("codec: bad header");
+    const t = _tables(seed || DEFAULT_SEED);
+    const totalBits = (str.length - 2) * 14 - pad;
+    if (totalBits < 0 || totalBits % 8) throw new Error("codec: bad length");
+    const n = totalBits / 8;
+    const raw = new Uint8Array(n);
+    let acc = 0,
+      nbits = 0,
+      oi = 0,
+      sum = 0;
+    for (let i = 2; i < str.length; i++) {
+      const c = str.charCodeAt(i) - 0x4e00;
+      if (c < 0 || c >= 16384) throw new Error("codec: bad symbol");
+      acc = (acc << 14) | t.inv[c];
+      nbits += 14;
+      while (nbits >= 8 && oi < n) {
+        nbits -= 8;
+        const b = (acc >>> nbits) & 255;
+        acc &= (1 << nbits) - 1;
+        raw[oi++] = b;
+        sum = (sum * 31 + b) % 86;
+      }
+    }
+    if (sum !== sum0) throw new Error("codec: checksum mismatch");
+    const ks = t.ks(n);
+    for (let i = 0; i < n; i++) raw[i] ^= ks[i];
+    return raw;
+  }
+
+  function encodeBytes(bytes, seed) {
+    const t = _tables(seed || DEFAULT_SEED);
+    const ks = t.ks(bytes.length);
+    const out = [];
+    let acc = 0,
+      nbits = 0,
+      sum = 0;
+    for (let i = 0; i < bytes.length; i++) {
+      const b = (bytes[i] ^ ks[i]) & 255;
+      sum = (sum * 31 + b) % 86;
+      acc = (acc << 8) | b;
+      nbits += 8;
+      while (nbits >= 14) {
+        nbits -= 14;
+        out.push(0x4e00 + t.perm[(acc >>> nbits) & 16383]);
+        acc &= (1 << nbits) - 1;
+      }
+    }
+    let pad = 0;
+    if (nbits > 0) {
+      pad = 14 - nbits;
+      out.push(0x4e00 + t.perm[(acc << pad) & 16383]);
+    }
+    let s = String.fromCharCode(0x3041 + pad, 0x30a1 + sum);
+    for (let i = 0; i < out.length; i += 8192)
+      s += String.fromCharCode.apply(null, out.slice(i, i + 8192));
+    return s;
+  }
+
+  const encodeText = (text, seed) =>
+    encodeBytes(new TextEncoder().encode(String(text)), seed);
+  const decodeText = (str, seed) =>
+    new TextDecoder().decode(decodeToBytes(str, seed));
+
+  // JS source of the decoder, for embedding in standalone HTML
+  const decoderSource = () =>
+    "const DEFAULT_SEED=" +
+    JSON.stringify(DEFAULT_SEED) +
+    ";\n" +
+    _tables +
+    "\n" +
+    decodeToBytes +
+    "\n";
+
+  // ---- small shared helpers ------------------------------------------------
+  const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // 32 symbols, no I L O U
+  function randomBytes(n) {
+    const a = new Uint8Array(n);
+    if (typeof crypto !== "undefined" && crypto.getRandomValues)
+      crypto.getRandomValues(a);
+    else require("crypto").webcrypto.getRandomValues(a);
+    return a;
+  }
+  const randomString = (n) =>
+    Array.from(randomBytes(n), (b) => CROCKFORD[b & 31]).join("");
+  // 12 hex chars = 48 bits, shown as A3F9-0C2E-71B4
+  const newReportId = () =>
+    Array.from(randomBytes(6), (b) => b.toString(16).padStart(2, "0"))
+      .join("")
+      .toUpperCase();
+  // 20 chars = 100 bits, shown as XXXX-XXXX-XXXX-XXXX-XXXX
+  const newPassword = () => randomString(20).replace(/(.{4})(?=.)/g, "$1-");
+  const prettyId = (id) =>
+    String(id).replace(/^(.{4})(.{4})(.{4})$/, "$1-$2-$3");
+  const fmt = (s, ...args) => {
+    let i = 0;
+    return String(s).replace(/%s/g, () => (i < args.length ? args[i++] : "%s"));
+  };
+
+  return {
+    DEFAULT_SEED,
+    encodeBytes,
+    decodeToBytes,
+    encodeText,
+    decodeText,
+    decoderSource,
+    newReportId,
+    newPassword,
+    prettyId,
+    randomBytes,
+    randomString,
+    fmt,
+  };
+});
+
+window.BREnv =
+  window.BREnv ||
+  (() => {
+    const get = (f, d = null) => {
+      try {
+        const v = f();
+        return v === undefined ? d : v;
+      } catch (_) {
+        return d;
+      }
+    };
+
+    const browser = () => ({
+      ua: get(() => navigator.userAgent),
+      uaBrands: get(() =>
+        navigator.userAgentData.brands.map((b) => b.brand + " " + b.version),
+      ),
+      platform: get(
+        () => navigator.userAgentData?.platform || navigator.platform,
+      ),
+      languages: get(() => Array.from(navigator.languages)),
+      screen: get(() => ({ w: screen.width, h: screen.height })),
+      viewport: get(() => ({ w: innerWidth, h: innerHeight })),
+      dpr: get(() => devicePixelRatio),
+      cores: get(() => navigator.hardwareConcurrency),
+      memoryGB: get(() => navigator.deviceMemory),
+      touchPoints: get(() => navigator.maxTouchPoints),
+      online: get(() => navigator.onLine),
+    });
+
+    const features = () => ({
+      webSocket: get(() => typeof WebSocket === "function", false),
+      eventSource: get(() => typeof EventSource === "function", false),
+      fetchStreams: get(() => typeof ReadableStream === "function", false),
+      webCrypto: get(() => !!crypto.subtle, false),
+      localStorage: get(() => !!localStorage, false),
+      indexedDB: get(() => !!indexedDB, false),
+      serviceWorker: get(() => "serviceWorker" in navigator, false),
+      webAudio: get(
+        () => !!(window.AudioContext || window.webkitAudioContext),
+        false,
+      ),
+      webGL: get(
+        () => !!document.createElement("canvas").getContext("webgl"),
+        false,
+      ),
+      cookies: get(() => navigator.cookieEnabled, false),
+    });
+
+    const gameVars = () => ({
+      gameInProgress: get(() => !!gameInProgress),
+      socketState: get(() => socket.readyState),
+      myTurn: get(() => game.currPlayer === player_me),
+      boardLocked: get(() =>
+        document.getElementsByTagName("main")[0].classList.contains("noclick"),
+      ),
+      lang: get(() => lang_hash ?? lang),
+      playerId: get(() => playerId),
+      softLock: get(() => ({
+        fired: ErrorCatcher.softLock.fired,
+        reason: ErrorCatcher.softLock.reason,
+      })),
+    });
+
+    const collectSync = () => ({
+      browser: browser(),
+      features: features(),
+      extras: {
+        page: get(() => location.origin + location.pathname),
+        timeZone: get(() => Intl.DateTimeFormat().resolvedOptions().timeZone),
+        connection: get(() => navigator.connection.effectiveType),
+        visibility: get(() => document.visibilityState),
+      },
+      game: gameVars(),
+    });
+
+    return { gameVars, collectSync, collect: async () => collectSync() };
+  })();

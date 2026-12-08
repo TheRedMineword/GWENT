@@ -1485,7 +1485,7 @@ rule63: [  // for classes
 
     "AURORA_mothers_care": "<color=#EBE359>Matczyna Opieka</color> jest aktywna przez następne <color=#E6D8B5>%s</color> tury!"
   },
-  "ui_user_settings": {
+"ui_user_settings": {
   "menu.title": "Ustawienia Gracza",
   "menu.close": "Zamknij",
   "btn.name": "Zmień nazwę",
@@ -1498,6 +1498,36 @@ rule63: [  // for classes
   "pfp.default": "Lody Waniliowe",
   "pfp.close": "Zamknij",
   "pfp.empty": "Brak dostępnych awatarów!",
+
+  "btn.bugs": "Zgłoszenia Błędów",
+  "bugs.header": "Zgłoszenia Błędów",
+  "bugs.submit_report": "Zgłoś błąd",
+  "bugs.saved": "Zapisane na tym urządzeniu",
+  "bugs.empty": "Brak zapisanych zgłoszeń na tym urządzeniu.",
+  "bugs.check": "Sprawdź",
+  "bugs.checking": "Sprawdzanie…",
+  "bugs.forget": "Usuń",
+  "bugs.forget_confirm": "Na pewno?",
+  "bugs.add_header": "Dodaj zgłoszenie",
+  "bugs.id": "ID zgłoszenia",
+  "bugs.pw": "Hasło",
+  "bugs.add_check": "Dodaj i sprawdź",
+  "bugs.bad_id": "ID zgłoszenia ma 12 znaków (0-9, A-F), np. 697E-3D81-5B55.",
+  "bugs.bad_pw": "Wpisz hasło zgłoszenia.",
+  "bugs.no_mirrors": "Nie udało się znaleźć miejsca, w którym przechowywane są odpowiedzi. Spróbuj ponownie później.",
+  "bugs.nothing": "Brak odpowiedzi. Spróbuj ponownie później.",
+  "bugs.unreachable": "Nie udało się połączyć z serwerami odpowiedzi.",
+  "bugs.state": "Stan",
+  "bugs.accepted": "Zaakceptowano",
+  "bugs.tags": "Tagi",
+  "bugs.yes": "Tak",
+  "bugs.no": "Nie",
+  "bugs.unknown": "?",
+  "bugs.message": "Wiadomość od twórców",
+  "bugs.wrong": "Nie udało się odszyfrować wiadomości (złe hasło?).",
+  "bugs.warning": "Twórcy NIGDY nie poproszą Cię o hasła ani prywatne dane. Prawdziwe wiadomości zawsze zawierają ID Twojego zgłoszenia.",
+  "bugs.close": "Zamknij",
+  "bugs.unavailable": "Zgłaszanie błędów jest niedostępne."
 },
 ui_error_strings: {
   title: "Gra przestała działać",
@@ -1507,7 +1537,7 @@ ui_error_strings: {
     "Wystąpił błąd w kodzie gry. Zalecamy przeładowanie strony. Wyślij raport, aby pomóc nam go naprawić.",
   Promise:
     "Operacja w tle zakończyła się niepowodzeniem. Gra może działać niestabilnie. Wyślij raport, aby pomóc nam go naprawić.",
-    Fatal:
+  Fatal:
     "Wystąpił krytyczny błąd i gra nie może być dalej poprawnie kontynuowana. Prosimy o przesłanie zgłoszenia, aby pomóc nam rozwiązać ten problem.",
   ask: "Czy chcesz wysłać raport o błędzie? Zostaną dołączone zrzut ekranu, logi i dane gracza.",
   btn_send: "Wyślij raport",
@@ -1516,6 +1546,7 @@ ui_error_strings: {
   sending_title: "Wysyłanie raportu",
   steps: {
     screenshot: "Robienie zrzutu ekranu",
+    browser: "Sprawdzanie przeglądarki",
     logs: "Odczyt logów",
     connect: "Łączenie z serwerem",
     send: "Wysyłanie raportu",
@@ -1523,6 +1554,57 @@ ui_error_strings: {
   },
   done: "Raport wysłany. Dziękujemy!",
   failed: "Nie udało się wysłać raportu: ",
+  minimal_note:
+    "Jeśli zamkniesz to okno bez wysyłania raportu, automatycznie zostaną wysłane tylko komunikat błędu, miejsce jego wystąpienia w kodzie oraz możliwości Twojej przeglądarki (bez logów, zrzutu ekranu i danych gracza).",
+  contact_title: "Wyślij raport",
+  contact_intro:
+    "Opcjonalnie: zostaw sposób kontaktu na wypadek, gdybyśmy potrzebowali więcej szczegółów. Dane są szyfrowane na serwerze i tylko twórcy mogą je otworzyć.",
+  contact_label:
+    "Kontakt (opcjonalnie) - e-mail, GitHub, Discord lub cokolwiek innego",
+  contact_hint:
+    "Nie musisz niczego wypełniać. Raport zawiera także możliwości Twojej przeglądarki (co potrafi uruchomić, a czego nie) oraz podstawowy stan gry - nigdy haseł.",
+  custom_title: "Zgłoś błąd",
+  custom_intro:
+    "Opisz napotkany problem. Zrzut ekranu, logi i podstawowy stan gry są dołączane automatycznie, aby twórcy mogli go znaleźć.",
+  message_label: "Co się stało? (opcjonalnie)",
+  message_label_required: "Co się stało?",
+  message_placeholder:
+    "Opisz, co się działo przed błędem, czego się spodziewano i co stało się zamiast tego...",
+  include_browser: "Dołącz informacje o przeglądarce",
+  invalid_field: "Sprawdź zaznaczone pole.",
+  btn_continue: "Wyślij raport",
+  result_title: "Raport wysłany",
+  result_id: "ID zgłoszenia",
+  result_password: "Hasło zgłoszenia",
+  result_keep:
+    "Zachowaj ID i hasło. Odpowiedzi twórców są publikowane w formie zaszyfrowanej i tylko to hasło może je otworzyć.",
+  result_where:
+    "Aby sprawdzić odpowiedź, otwórz pobrany plik raportu lub przejdź w grze do: ☰ menu → Ustawienia Gracza → Zgłoszenia Błędów.",
+  btn_download: "Pobierz plik raportu",
+  btn_copy: "Kopiuj",
+  contact_warning:
+    "Zostawiono dane kontaktowe. Twórcy NIGDY nie poproszą Cię o hasła ani inne prywatne informacje, a każda prawdziwa wiadomość będzie zawierać ID Twojego zgłoszenia: %s. Ignoruj wszystko inne.",
+  dl: {
+    title: "Zgłoszenie błędu GWENT",
+    intro:
+      "Zachowaj ten plik. Pozwala on sprawdzić, czy twórcy odpowiedzieli na Twoje zgłoszenie.",
+    id: "ID zgłoszenia",
+    password: "Hasło",
+    mirrors: "Serwery lustrzane z odpowiedziami",
+    check: "Sprawdź odpowiedź",
+    checking: "Sprawdzanie…",
+    nothing: "Brak odpowiedzi. Spróbuj ponownie później.",
+    unreachable: "Nie udało się połączyć z tym serwerem lustrzanym.",
+    state: "Stan",
+    accepted: "Zaakceptowano",
+    tags: "Tagi",
+    message: "Wiadomość od twórców",
+    wrong: "Nie udało się odszyfrować wiadomości (złe hasło?).",
+    warning:
+      "Twórcy NIGDY nie poproszą Cię o hasła ani prywatne dane. Prawdziwe wiadomości zawsze zawierają ID zgłoszenia błędu %s.",
+    placeholder:
+      "(symbol zastępczy - ten serwer lustrzany jeszcze nie istnieje)",
+  },
   "xx": {
     "tits": "Gra Przeciwnika Wysyła Sygnał Błędu!",
     "cnt": "Przeciwnik może nie być w stanie kontynuować gry!",

@@ -985,8 +985,44 @@ try {
   translation_user_settings = deepClone(getTranslation("ui_user_settings"));
 } catch (e) {}
 
+const TUS_DEFAULTS = {
+  "btn.bugs": "Bug Reports",
+  "bugs.header": "Bug Reports",
+  "bugs.saved": "Saved on this device",
+  "bugs.empty": "No saved reports on this device.",
+  "bugs.check": "Check",
+  "bugs.checking": "Checking…",
+  "bugs.forget": "Forget",
+  "bugs.forget_confirm": "Sure?",
+  "bugs.add_header": "Add a report",
+  "bugs.id": "Report ID",
+  "bugs.pw": "Password",
+  "bugs.submit": "Submit",
+  "bugs.submit_report": "Submit bug report",
+  "bugs.add_check": "Add & check",
+  "bugs.bad_id":
+    "The report ID has 12 characters (0-9, A-F), e.g. 697E-3D81-5B55.",
+  "bugs.bad_pw": "Enter the report password.",
+  "bugs.no_mirrors":
+    "Could not find where answers are stored. Try again later.",
+  "bugs.nothing": "No answer yet. Try again later.",
+  "bugs.unreachable": "Could not reach the answer servers.",
+  "bugs.state": "State",
+  "bugs.accepted": "Accepted",
+  "bugs.tags": "Tags",
+  "bugs.yes": "yes",
+  "bugs.no": "no",
+  "bugs.unknown": "?",
+  "bugs.message": "Message from the developers",
+  "bugs.wrong": "The message could not be decrypted (wrong password?).",
+  "bugs.warning":
+    "Developers will NEVER ask you for passwords or private data. Real messages always mention your bug report ID.",
+  "bugs.close": "Close",
+  "bugs.unavailable": "Bug reports are not available.",
+};
+
 function tus(key, ...args) {
-  const t = translation_user_settings?.[key] ?? key;
+  const t = translation_user_settings?.[key] ?? TUS_DEFAULTS[key] ?? key;
   let i = 0;
   return String(t).replace(/%s/g, () => args[i++] ?? "");
 }
@@ -1106,6 +1142,25 @@ function player_ssettings_allow(name, pfp, screenshot) {
 }
 #us-pfp-grid .us-pfp-item:hover .us-pfp-thumb { transform: scale(1.08); }
 #us-pfp-grid .us-pfp-item.us-selected .us-pfp-thumb { border-color: #d4a017; box-shadow: 0 0 10px #d4a017; }
+
+/* ---- bug reports ---- */
+#us-bug-list { max-height: 38vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.us-bug-row { border: 1px solid #6f5830; border-radius: 5px; padding: 8px 10px; background: rgba(255,255,255,.35); }
+.us-bug-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.us-bug-id { font: bold 15px monospace; user-select: all; }
+.us-bug-date { font-size: 12px; opacity: .7; flex: 1; min-width: 60px; }
+.us-bug-sm { padding: 4px 10px; background: #7a5b2e; color: #f6edd8; border: 1px solid #4f3d22;
+  border-radius: 4px; font: bold 13px Georgia, serif; cursor: pointer; }
+.us-bug-sm:hover:not(:disabled) { background: #9b7539; }
+.us-bug-sm:disabled { opacity: .6; cursor: default; }
+.us-bug-out { margin-top: 6px; font-size: 13px; white-space: pre-wrap; word-break: break-word; }
+.us-bug-msg { margin-top: 6px; padding: 6px 8px; background: rgba(0,0,0,.08); border-radius: 4px;
+  font-size: 14px; white-space: pre-wrap; word-break: break-word; max-height: 28vh; overflow: auto; }
+.us-bug-in { display: block; width: 100%; box-sizing: border-box; padding: 6px; margin-top: 3px;
+  font: 14px monospace; background: #f6f0de; border: 1px solid #6f5830; border-radius: 4px; color: #2d2418; }
+.us-bug-in.bad { outline: 2px solid #a33; }
+.us-bug-label { display: block; margin-top: 8px; font-size: 13px; }
+.us-bug-err { color: #a33; font-size: 12px; margin-top: 4px; }
 `;
   document.head.appendChild(st);
 })();
@@ -1371,6 +1426,305 @@ function open_pfp_picker() {
   document.body.append(overlay);
 }
 
+function bug_reports_api() {
+  const ec = window.ErrorCatcher;
+  return ec &&
+    typeof ec.savedReports === "function" &&
+    typeof ec.checkReport === "function" &&
+    typeof ec.forgetReport === "function" &&
+    typeof ec.addReport === "function"
+    ? ec
+    : null;
+}
+
+function open_bug_reports() {
+  const ec = bug_reports_api();
+  if (!ec) {
+    warn_screen(tus("bugs.unavailable"));
+    return;
+  }
+
+  const overlay = document.createElement("div");
+  Object.assign(overlay.style, {
+    position: "fixed",
+    inset: "0",
+    background: "rgba(10, 8, 5, 0.75)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: "99999",
+    backdropFilter: "blur(2px)",
+  });
+  const box = document.createElement("div");
+  Object.assign(box.style, {
+    width: "520px",
+    maxWidth: "92vw",
+    maxHeight: "92vh",
+    display: "flex",
+    flexDirection: "column",
+    background: "linear-gradient(#efe7d3, #ddd0b3)",
+    border: "2px solid #6f5830",
+    borderRadius: "8px",
+    boxShadow: "0 10px 30px rgba(0,0,0,.55)",
+    color: "#2d2418",
+    fontFamily: "Georgia, serif",
+    overflow: "hidden",
+  });
+  box.classList.add("allow-click");
+
+  const header = document.createElement("div");
+  header.textContent = tus("bugs.header");
+  Object.assign(header.style, {
+    padding: "10px 16px",
+    background: "#6f5830",
+    color: "#f4e7c3",
+    fontSize: "18px",
+    fontWeight: "bold",
+    textAlign: "center",
+    borderBottom: "1px solid #4f3d22",
+  });
+
+  const content = document.createElement("div");
+  Object.assign(content.style, { padding: "16px 20px", overflowY: "auto" });
+
+  const close = () => {
+    document.removeEventListener("keydown", onKey);
+    overlay.remove();
+  };
+  const onKey = (e) => e.key === "Escape" && close();
+
+  const pretty = (id) => String(id).replace(/^(.{4})(.{4})(.{4})$/, "$1-$2-$3");
+  const mk = (tag, cls, text) => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text != null) el.textContent = text; // always textContent: developer messages are shown as plain text
+    return el;
+  };
+
+  // ----- saved list -----
+  const savedTitle = mk("b", "", tus("bugs.saved"));
+  const list = mk("div", "");
+  list.id = "us-bug-list";
+  const rowChecks = {}; // id -> function that checks that row
+
+  function showResult(out, msgEl, res) {
+    out.textContent = "";
+    msgEl.textContent = "";
+    msgEl.hidden = true;
+    if (!res.found) {
+      out.textContent = tus(res.nothing ? "bugs.nothing" : "bugs.unreachable");
+      return;
+    }
+    const st = res.status || {};
+    const acc =
+      st.accepted === true
+        ? tus("bugs.yes")
+        : st.accepted === false
+          ? tus("bugs.no")
+          : tus("bugs.unknown");
+    const lines = [
+      tus("bugs.state") + ": " + (st.state ?? "?"),
+      tus("bugs.accepted") + ": " + acc,
+      tus("bugs.tags") +
+        ": " +
+        ((Array.isArray(st.tags) ? st.tags : []).join(", ") || "-"),
+    ];
+    if (st.decryptFailed) lines.push(tus("bugs.wrong"));
+    out.textContent = lines.join("\n");
+    if (res.message) {
+      msgEl.textContent = tus("bugs.message") + ":\n" + res.message;
+      msgEl.hidden = false;
+    }
+  }
+
+  function renderList() {
+    list.textContent = "";
+    for (const k of Object.keys(rowChecks)) delete rowChecks[k];
+    const items = ec.savedReports();
+    if (!items.length) {
+      const empty = mk("div", "", tus("bugs.empty"));
+      empty.style.cssText = "text-align:center;opacity:.7;padding:8px";
+      list.append(empty);
+      return;
+    }
+    items.forEach((entry) => {
+      const row = mk("div", "us-bug-row");
+      const head = mk("div", "us-bug-head");
+      const when = entry.created ? new Date(entry.created) : null;
+      const date = mk(
+        "span",
+        "us-bug-date",
+        when && !isNaN(when) ? when.toLocaleString() : "",
+      );
+      const checkBtn = mk("button", "us-bug-sm", tus("bugs.check"));
+      const forgetBtn = mk("button", "us-bug-sm", tus("bugs.forget"));
+      checkBtn.type = forgetBtn.type = "button";
+      head.append(
+        mk("span", "us-bug-id", pretty(entry.id)),
+        date,
+        checkBtn,
+        forgetBtn,
+      );
+      const out = mk("div", "us-bug-out");
+      const msgEl = mk("div", "us-bug-msg");
+      msgEl.hidden = true;
+      row.append(head, out, msgEl);
+      list.append(row);
+
+      const check = async () => {
+        checkBtn.disabled = true;
+        checkBtn.textContent = tus("bugs.checking");
+        try {
+          showResult(out, msgEl, await ec.checkReport(entry));
+        } catch (e) {
+          out.textContent = tus("bugs.unreachable");
+        } finally {
+          checkBtn.disabled = false;
+          checkBtn.textContent = tus("bugs.check");
+        }
+      };
+      rowChecks[entry.id] = check;
+      checkBtn.onclick = check;
+
+      // two clicks to forget (no confirm() dialog)
+      forgetBtn.onclick = () => {
+        if (!forgetBtn.dataset.arm) {
+          forgetBtn.dataset.arm = "1";
+          forgetBtn.textContent = tus("bugs.forget_confirm");
+          setTimeout(() => {
+            if (!forgetBtn.isConnected) return;
+            delete forgetBtn.dataset.arm;
+            forgetBtn.textContent = tus("bugs.forget");
+          }, 3000);
+          return;
+        }
+        ec.forgetReport(entry.id);
+        renderList();
+      };
+    });
+  }
+
+  // ----- add a report by id + password -----
+  const addTitle = mk("b", "", tus("bugs.add_header"));
+  addTitle.style.cssText = "display:block;margin-top:16px";
+  const idLabel = mk("label", "us-bug-label", tus("bugs.id"));
+  const idIn = mk("input", "us-bug-in");
+  idIn.type = "text";
+  idIn.maxLength = 14;
+  idIn.placeholder = "XXXX-XXXX-XXXX";
+  idIn.autocomplete = "off";
+  idIn.spellcheck = false;
+  idLabel.append(idIn);
+  const pwLabel = mk("label", "us-bug-label", tus("bugs.pw"));
+  const pwIn = mk("input", "us-bug-in");
+  pwIn.type = "text";
+  pwIn.maxLength = 40;
+  pwIn.placeholder = "XXXX-XXXX-XXXX-XXXX-XXXX";
+  pwIn.autocomplete = "off";
+  pwIn.spellcheck = false;
+  pwLabel.append(pwIn);
+  const err = mk("div", "us-bug-err");
+  err.hidden = true;
+  const submit = mk("button", "us-bug-sm", tus("bugs.add_check"));
+  submit.type = "button";
+  submit.style.cssText = "margin-top:10px;padding:7px 18px;font-size:15px";
+
+  const showErr = (key, el) => {
+    idIn.classList.toggle("bad", el === idIn);
+    pwIn.classList.toggle("bad", el === pwIn);
+    err.textContent = key ? tus(key) : "";
+    err.hidden = !key;
+    if (el) el.focus();
+  };
+  const submitReport = async () => {
+    showErr(null);
+    const id = idIn.value.replace(/[\s-]/g, "").toUpperCase();
+    if (!/^[0-9A-F]{12}$/.test(id)) return showErr("bugs.bad_id", idIn);
+    if (!pwIn.value.replace(/[\s-]/g, "")) return showErr("bugs.bad_pw", pwIn);
+    submit.disabled = true;
+    try {
+      const entry = await ec.addReport(id, pwIn.value);
+      idIn.value = pwIn.value = "";
+      renderList();
+      rowChecks[entry.id]?.(); // look for the answer right away
+    } catch (e) {
+      const code = e && e.code;
+      if (code === "bad_id") showErr("bugs.bad_id", idIn);
+      else if (code === "bad_pw") showErr("bugs.bad_pw", pwIn);
+      else showErr("bugs.no_mirrors");
+    } finally {
+      submit.disabled = false;
+    }
+  };
+  submit.onclick = submitReport;
+  [idIn, pwIn].forEach((el) =>
+    el.addEventListener("keydown", (e) => e.key === "Enter" && submitReport()),
+  );
+
+  const warn = mk("div", "", tus("bugs.warning"));
+  warn.style.cssText =
+    "margin-top:14px;padding:8px;border:1px solid #a33;border-radius:5px;background:rgba(170,51,51,.1);font-size:13px";
+
+  const btnRow = mk("div", "");
+  btnRow.style.cssText = "display:flex;justify-content:center;margin-top:16px";
+  const closeBtn = mk("button", "", tus("bugs.close"));
+  Object.assign(closeBtn.style, {
+    minWidth: "90px",
+    padding: "8px 18px",
+    background: "#7a5b2e",
+    color: "#f6edd8",
+    border: "1px solid #4f3d22",
+    borderRadius: "4px",
+    fontSize: "16px",
+    fontWeight: "bold",
+    cursor: "pointer",
+  });
+  closeBtn.onmouseenter = () => (closeBtn.style.background = "#9b7539");
+  closeBtn.onmouseleave = () => (closeBtn.style.background = "#7a5b2e");
+  closeBtn.onclick = close;
+  btnRow.append(closeBtn);
+
+  overlay.addEventListener("mousedown", (e) => e.target === overlay && close());
+  document.addEventListener("keydown", onKey);
+
+  // ----- submit a new bug report -----
+  const newReportBtn = mk("button", "us-bug-sm", tus("bugs.submit_report"));
+  newReportBtn.type = "button";
+  newReportBtn.style.cssText =
+    "display:block;width:100%;margin-bottom:16px;padding:9px 18px;font-size:16px;font-weight:bold";
+  newReportBtn.onclick = () => {
+    if (typeof ec.submitCustomBugReport !== "function") {
+      warn_screen(tus("bugs.unavailable"));
+      return;
+    }
+    close(); // let the report form appear above, not under, this menu
+    try {
+      Promise.resolve(ec.submitCustomBugReport()).catch((e) =>
+        console.error("submitCustomBugReport failed", e),
+      );
+    } catch (e) {
+      console.error("submitCustomBugReport failed", e);
+    }
+  };
+
+  content.append(
+    newReportBtn,
+    savedTitle,
+    list,
+    addTitle,
+    idLabel,
+    pwLabel,
+    err,
+    submit,
+    warn,
+    btnRow,
+  );
+  box.append(header, content);
+  overlay.append(box);
+  document.body.append(overlay);
+  renderList();
+}
+
 let user_menu_el = null;
 
 const USER_MENU_ITEMS = [
@@ -1391,6 +1745,12 @@ const USER_MENU_ITEMS = [
     key: "btn.pfp",
     enabled: () => user_settings.pfpChange,
     run: () => open_pfp_picker(),
+  },
+  {
+    id: "bugs",
+    key: "btn.bugs",
+    enabled: () => true, // always available
+    run: () => open_bug_reports(),
   },
 ];
 

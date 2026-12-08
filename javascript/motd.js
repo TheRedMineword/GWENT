@@ -34,7 +34,7 @@
     },
     LOADING_TEXT: "Loading daily message...",
     DEFAULT_UPCOMING_DAYS: 14,
-    MAX_LINES: 3, // how many countdown lines to show at once (0 = unlimited)
+    MAX_LINES: 6, // how many countdown lines to show at once (0 = unlimited)
   };
   if (!MOTD.ENABLED) return;
 
@@ -454,7 +454,8 @@
                 { before: pr.line_before, after: pr.line_after },
                 {
                   before: "{icon} {name} rises in {left}",
-                  after: "{icon} " + (mc.expired || "Astral event has occurred"),
+                  after:
+                    "{icon} " + (mc.expired || "Astral event has occurred"),
                 },
               ),
             });

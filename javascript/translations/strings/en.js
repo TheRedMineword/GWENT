@@ -1373,7 +1373,7 @@ card_info: {
 
     "AURORA_mothers_care": "<color=#EBE359>Mother's Care</color> is active for the next <color=#E6D8B5>%s</color> turns!"
   },
-  "ui_user_settings": {
+"ui_user_settings": {
   "menu.title": "Player Settings",
   "menu.close": "Close",
   "btn.name": "Change name",
@@ -1386,6 +1386,36 @@ card_info: {
   "pfp.default": "Vanilla Ice Cream",
   "pfp.close": "Close",
   "pfp.empty": "No profile pictures available",
+
+  "btn.bugs": "Bug Reports",
+  "bugs.header": "Bug Reports",
+  "bugs.submit_report": "Submit bug report",
+  "bugs.saved": "Saved on this device",
+  "bugs.empty": "No saved reports on this device.",
+  "bugs.check": "Check",
+  "bugs.checking": "Checking…",
+  "bugs.forget": "Forget",
+  "bugs.forget_confirm": "Sure?",
+  "bugs.add_header": "Add a report",
+  "bugs.id": "Report ID",
+  "bugs.pw": "Password",
+  "bugs.add_check": "Add & check",
+  "bugs.bad_id": "The report ID has 12 characters (0-9, A-F), e.g. 697E-3D81-5B55.",
+  "bugs.bad_pw": "Enter the report password.",
+  "bugs.no_mirrors": "Could not find where answers are stored. Try again later.",
+  "bugs.nothing": "No answer yet. Try again later.",
+  "bugs.unreachable": "Could not reach the answer servers.",
+  "bugs.state": "State",
+  "bugs.accepted": "Accepted",
+  "bugs.tags": "Tags",
+  "bugs.yes": "Yes",
+  "bugs.no": "No",
+  "bugs.unknown": "?",
+  "bugs.message": "Message from the developers",
+  "bugs.wrong": "The message could not be decrypted (wrong password?).",
+  "bugs.warning": "Developers will NEVER ask you for passwords or private data. Real messages always mention your bug report ID.",
+  "bugs.close": "Close",
+  "bugs.unavailable": "Bug reports are not available."
 },
 ui_error_strings: {
   title: "Game Error",
@@ -1404,6 +1434,7 @@ ui_error_strings: {
   sending_title: "Sending Report",
   steps: {
     screenshot: "Taking Screenshot",
+    browser: "Checking Browser",
     logs: "Reading Logs",
     connect: "Connecting to Server",
     send: "Sending Report",
@@ -1411,6 +1442,56 @@ ui_error_strings: {
   },
   done: "Report sent. Thank you!",
   failed: "Failed to send report: ",
+  minimal_note:
+    "If you close this window without sending a report, only the error message, where it happened in the code and your browser's capabilities are sent automatically (no logs, screenshot or player data).",
+  contact_title: "Send Report",
+  contact_intro:
+    "Optional: leave a way to reach you if we need more details. This is encrypted on the server and only developers can open it.",
+  contact_label:
+    "Contact (optional) - e-mail, GitHub, Discord or anything else",
+  contact_hint:
+    "You do not have to fill anything in. The report also includes your browser capabilities (what it can and can not run) and basic game state - never passwords.",
+  custom_title: "Report a Bug",
+  custom_intro:
+    "Describe the problem you ran into. A screenshot, logs and basic game state are included automatically so the developers can find it.",
+  message_label: "What happened? (optional)",
+  message_label_required: "What happened?",
+  message_placeholder:
+    "Describe what you did, what you expected and what happened instead...",
+  include_browser: "Include browser information",
+  invalid_field: "Please check the highlighted field.",
+  btn_continue: "Send Report",
+  result_title: "Report Sent",
+  result_id: "Report ID",
+  result_password: "Report password",
+  result_keep:
+    "Keep the ID and the password. Developer answers are published encrypted and only this password can open them.",
+  result_where:
+    "To check for an answer, open the downloaded report file, or in the game go to: ☰ menu → Player Settings → Bug Reports.",
+  btn_download: "Download report file",
+  btn_copy: "Copy",
+  contact_warning:
+    "You left contact details. Developers will NEVER ask you for passwords or any other private information, and every real message will mention your bug report ID: %s. Ignore anything else.",
+  dl: {
+    title: "GWENT bug report",
+    intro:
+      "Keep this file. It lets you check whether the developers answered your report.",
+    id: "Report ID",
+    password: "Password",
+    mirrors: "Answer mirrors",
+    check: "Check for an answer",
+    checking: "Checking…",
+    nothing: "No answer yet. Try again later.",
+    unreachable: "Could not reach this mirror.",
+    state: "State",
+    accepted: "Accepted",
+    tags: "Tags",
+    message: "Message from the developers",
+    wrong: "The message could not be decrypted (wrong password?).",
+    warning:
+      "Developers will NEVER ask you for passwords or private data. Real messages always mention bug report ID %s.",
+    placeholder: "(placeholder - this mirror does not exist yet)",
+  },
   "xx": {
     "tits": "The Opponent's Play Sends an Error Signal!",
     "cnt": "The opponent might not be able to continue the game!",
