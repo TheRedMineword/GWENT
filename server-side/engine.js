@@ -2604,6 +2604,18 @@ function handleMessage(ws, data) {
           comp_and_send(ws, { type: "duelEnd", status: "invalid", reason: "cannot_create", reset: true });
           return;
         }
+        if (duelCtx.sessionId && sessions[duelCtx.sessionId]) {
+          comp_and_send(
+            ws,
+            JSON.stringify({
+              type: "sessionCreated",
+              id: duelCtx.sessionId,
+              code: duelCtx.joinCode,
+              custom: false,
+            }),
+          );
+          return;
+        }
       }
       const conf = !duelCtx && data.custom_server?.active ? data.custom_server.conf : null;
 

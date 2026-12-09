@@ -423,6 +423,15 @@ function askForPlayerName() {
 }
 
 async function createGame(opts = {}) {
+  if (opts && opts.duelTicket) {
+    if (
+      opts.duelTicket === createGame.lastTicket ||
+      isconnectedtosession ||
+      ThisSessionId
+    )
+      return;
+    createGame.lastTicket = opts.duelTicket;
+  }
   btnCreateElem.classList.add("hidden");
   btnJoinElem.classList.add("hidden");
 
@@ -658,18 +667,18 @@ function YourNameNOW() {
   send_my_pfp();
 }
 socket.addEventListener("message", async (event) => {
-  const data_dec = null;
+  let data;
   try {
-    let data_dec = await recv_and_decomp(event);
-
-    if (!data_dec) return;
+    data = await recv_and_decomp(event);
   } catch (err) {
     console.error(err);
+    return;
   }
-  const data = await recv_and_decomp(event);
+  if (!data || typeof data !== "object") return;
   console.log("Session.js on msg", data);
   switch (data.type) {
     case "sessionCreated":
+      if (ThisSessionId && ThisSessionId === data.id) break;
       createdSessionId = data.code;
       showTooltip(getUiStrng("session_made").replace("%s", createdSessionId));
 

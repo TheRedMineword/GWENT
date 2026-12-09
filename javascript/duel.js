@@ -431,7 +431,9 @@
     }
   }
 
-  let claimTries = 0;
+  let claimTries = 0,
+    claimSentAt = 0,
+    createdForTicket = null;
   function sendClaim() {
     if (
       !D.ticket ||
@@ -442,6 +444,8 @@
     )
       return;
     if (socket.readyState !== 1) return;
+    if (Date.now() - claimSentAt < 4000) return;
+    claimSentAt = Date.now();
     claimTries++;
     if (claimTries === 1)
       addLog(tr("ui.duel.log_claim", "Sending invite to the server"));
@@ -549,7 +553,10 @@
       document.getElementById("join-game")?.classList.add("hidden");
     } catch (e) {}
     render();
-    if (D.role === "host") createGame({ duelTicket: D.ticket });
+    if (D.role === "host" && createdForTicket !== D.ticket) {
+      createdForTicket = D.ticket;
+      createGame({ duelTicket: D.ticket });
+    }
   }
 
   function onStatus(d) {
@@ -603,6 +610,7 @@
   }
 
   function onEnd(d) {
+    if (d && d.reason === "cannot_create" && D.active && S.host.inLobby) return;
     if (d && typeof d.id === "string" && D.id && d.id !== D.id) {
       console.log(
         "[duel] ignoring duelEnd of an older duel",
@@ -629,6 +637,7 @@
     D.started = false;
     D.claimed = false;
     claimTries = 0;
+    claimSentAt = 0;
     lockLobby(false);
     try {
       set_pfp("op", null, { silent: true });
@@ -668,6 +677,11 @@
     if (!d || typeof d !== "object") return;
     switch (d.type) {
       case "welcome":
+        if (D.active && D.claimed && S.phase !== "ended") {
+          D.claimed = false;
+          claimTries = 0;
+          claimSentAt = 0;
+        }
         setTimeout(sendClaim, 300);
         break;
       case "duelSummon":
@@ -700,7 +714,20 @@
   window.dcDuelClearBond = clearBond;
 
   socket.addEventListener("close", () => {
-    closePopup(false);
+    claimSentAt = 0;
+    if (S.phase !== "ended" && overlay)
+      addLog("Connection lost, reconnecting...");
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (
+      document.visibilityState === "visible" &&
+      D.ticket &&
+      D.started &&
+      !D.claimed
+    ) {
+      claimSentAt = 0;
+      sendClaim();
+    }
   });
 
   // ---- debug helper:  __dcDuel.debug()  in the console ----

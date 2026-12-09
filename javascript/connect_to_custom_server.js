@@ -210,19 +210,12 @@ const IGNORE_PATTERNS = [
 
   "_sfxCtx",
   "SFX_MAX_VOLUME",
+
+  "lastCreateTicket",
+  "claimSentAt",
+  "createdForTicket",
 ];
 const LOG_PREFIX = "[CUSTOM_SERVER]";
-
-// ===============================
-// LOGGING
-// ===============================
-
-// Using direct console logs instead of wrapper functions
-
-// ===============================
-// OVERLAY UI
-// ===============================
-
 let loaderOverlay = null;
 let loaderStatus = null;
 let loaderProgress = null;

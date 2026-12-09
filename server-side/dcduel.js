@@ -472,10 +472,11 @@ function canCreate(ws, ticket) {
   const t = tickets.get(String(ticket || ''));
   if (!t) return null;
   const d = duels.get(t.duelId);
-  if (!d || d.result || d.sessionId) return null;
+  if (!d || d.result) return null;
   if (t.slot !== d.hostSlot) return null;
   const p = d.players[t.slot];
   if (!p.claimed || p.playerId !== ws.playerId) return null;
+  if (d.sessionId) return d;
   if (Date.now() > d.expiresAt) { expire(d); return null; }
   return d;
 }
