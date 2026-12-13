@@ -758,7 +758,7 @@ function cacheWaitMusic() {
         try {
           await waitMusicAudio.play();
         } catch (e) {
-          console.error(e);
+          if (e?.name !== "AbortError") console.error(e);
         }
       }
       if (oldUrl) setTimeout(() => URL.revokeObjectURL(oldUrl), 5000);
@@ -805,7 +805,8 @@ async function play_wait_music() {
   try {
     await waitMusicAudio.play();
   } catch (e) {
-    console.error("Failed to play wait music:", e);
+    if (e?.name !== "AbortError")
+      console.error("Failed to play wait music:", e);
   }
 
   while (waitMusicPlaying) {

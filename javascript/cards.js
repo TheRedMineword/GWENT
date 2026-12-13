@@ -3135,8 +3135,8 @@ var card_dict_base = [
   },
   {
     name: "Vincent Van Gogh: Painting",
-    id: "3036", // Keep sky  faction ID
-    deck: "neutral",
+    id: "3036",
+    deck: "sky",
     row: "ranged",
     strength: "1",
     ability: "powergain",

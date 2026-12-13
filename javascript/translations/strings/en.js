@@ -147,7 +147,7 @@ STRNG["en"] = {
     aard: {
       name: "Witcher Signs: Aard",
       description:
-        "Push all enemy units in the opposing row one row back toward Siege, ignoring shields. Playing this card will reduce your total score! Hero cards and a few others ignore the push. ",
+        "Push all enemy units in the opposing row one row back toward Siege, ignoring shields. Playing this card will reduce your total score! Hero cards ignore the push. ",
     },
     aid: {
       name: "Call to Arms",

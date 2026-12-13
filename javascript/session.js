@@ -865,23 +865,19 @@ function openFullscreen() {
       return;
     }
 
-    if (elem.requestFullscreen) {
-      console.log("[FS] Using standard requestFullscreen()");
-      elem.requestFullscreen();
-    } else if (elem.webkitRequestFullscreen) {
-      console.log("[FS] Using webkitRequestFullscreen()");
-      elem.webkitRequestFullscreen();
-    } else if (elem.msRequestFullscreen) {
-      console.log("[FS] Using msRequestFullscreen()");
-      elem
-        .requestFullscreen()
-        .then(() => console.log("[FS] Success"))
-        .catch((err) => {
-          console.error("[FS] Failed:", err.name, err.message);
-        });
-    } else {
-      console.error("[FS] Fullscreen API not supported");
+    const request =
+      elem.requestFullscreen ||
+      elem.webkitRequestFullscreen ||
+      elem.msRequestFullscreen;
+
+    if (!request) {
+      console.warn("[FS] Fullscreen API not supported");
+      return;
     }
+
+    request.call(elem)?.catch((err) => {
+      console.warn("[FS] Failed:", err.name, err.message);
+    });
   } catch (e) {
     console.error("[FS] Error ", e);
   }

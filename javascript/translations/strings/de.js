@@ -147,7 +147,7 @@ STRNG["de"] = {
     aard: {
       name: "Heexerzeichen: Aard",
       description:
-        "Verschiebe alle feindlichen Einheiten in der gegnerischen Reihe um eine Reihe nach hinten in Richtung der Belagerungsreihe; Schilde werden dabei ignoriert. Das Ausspielen dieser Karte verringert deine Gesamtpunktzahl! Heldenkarten und einige wenige andere Karten sind immun gegen diesen Verschiebeeffekt (internes Spieldesign).. ",
+        "Verschiebe alle feindlichen Einheiten in der gegnerischen Reihe um eine Reihe nach hinten in Richtung der Belagerungsreihe; Schilde werden dabei ignoriert. Das Ausspielen dieser Karte verringert deine Gesamtpunktzahl! Helden Karten sind gegen diesen Verschiebungseffekt immun. ",
     },
     aid: {
       name: "Zu den Waffen!",

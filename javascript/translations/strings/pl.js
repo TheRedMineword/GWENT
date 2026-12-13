@@ -175,7 +175,7 @@ STRNG["pl"] = {
   aard: {
     name: "Znaki Wiedźmińskie: Aard",
     description:
-      "Przesuwa wszystkie wrogie jednostki w przeciwległym rzędzie o jeden rząd w stronę Oblężenia, ignorując Tarcze. Zagranie tej karty zmniejsza twój wynik. Bohaterowie i niektóre inne karty ignorują przesunięcie. "
+      "Przesuwa wszystkie wrogie jednostki w przeciwległym rzędzie o jeden rząd w stronę Oblężenia, ignorując Tarcze. Zagranie tej karty zmniejsza twój wynik. Bohaterowie ignorują przesunięcie. "
   },
 
   aid: {

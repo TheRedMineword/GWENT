@@ -19,15 +19,18 @@ function iceshockCalcSteal(base, conf) {
   stolen = Math.max(0, base - out);
   return { stolen, out };
 }
+
+function removeSpawnFromGrave(card) {
+  const grave = card.holder.grave;
+  if (grave.cards.includes(card)) grave.removeCard(card);
+}
 function createAvengerSpawn(card, kind) {
   const targetData = findAvengerTarget(
     kind === "dop" ? "card.filename" : filenameBase(card.filename),
   );
   if (!targetData) return null;
   let bdf = new Card(targetData, card.holder);
-  bdf.removed.push(() =>
-    setTimeout(() => bdf.holder.grave.removeCard(bdf), 1001),
-  );
+  bdf.removed.push(() => setTimeout(() => removeSpawnFromGrave(bdf), 1001));
   var row_is = deepClone(targetData.row);
   if (row_is === "agile") row_is = "close";
   else if (row_is === "all") row_is = "ranged";
@@ -507,47 +510,36 @@ var ability_dict = {
       }
 
       const units = enemyRow.findCards((c) => c.isUnit());
+      const rowEffects = [
+        "morale",
+        "horn",
+        "bond",
+        "mardroeme",
+        "berserker",
+        "bondwitcher",
+        "witcherschool",
+        "powergain",
+        "wshield",
+      ].map((name) => ability_dict[name].placed);
 
-      if (units.length > 0) {
-        //	await Promise.all(
-        //	units.map(async c => await c.animate("knockback"))
-        //	);
+      await Promise.all(
+        units.map(async (c) => {
+          await c.animate("aard");
+          const { placed, removed } = c;
+          c.placed = placed.filter((fn) => rowEffects.includes(fn));
+          c.removed = [];
+          try {
+            await board.moveTo(c, targetRow, enemyRow);
+          } finally {
+            c.placed = placed;
+            c.removed = removed;
+          }
 
-        await Promise.all(
-          units.map(async (c) => {
-            if (
-              c.abilities.includes("reinforce") ||
-              c.abilities.includes("muster") ||
-              c.abilities.includes("medic") ||
-              c.abilities.includes("medic_n") ||
-              c.abilities.includes("decoy2") ||
-              c.abilities.includes("decoy") |
-                c.abilities.includes("sabotage") ||
-              c.abilities.includes("spy") ||
-              c.abilities.includes("gryffinSchool") ||
-              c.abilities.includes("viperSchool") ||
-              c.abilities.includes("magicthegathering") ||
-              c.abilities.includes("tgc_portal") ||
-              c.abilities.includes("hero") ||
-              c.abilities.includes("scorch_c") ||
-              c.abilities.includes("scorch_r") ||
-              c.abilities.includes("scorch_s") ||
-              c.abilities.includes("scorch")
-            ) {
-              console.log("AARD SKIPPED ", c, " becuase it had bad abilities");
-            } else {
-              //	await board.moveToNoEffects(c, targetRow, enemyRow); // not worky here
-              // Move cards wich effects listed above
-              //	await board.moveTo(c, targetRow, enemyRow);
-              await c.animate("aard");
-              await board.moveTo(c, targetRow, enemyRow);
-              try {
-                c.animate("knockback");
-              } catch (e) {}
-            }
-          }),
-        );
-      }
+          try {
+            c.animate("knockback");
+          } catch (e) {}
+        }),
+      );
 
       //	await board.toGrave(card, card.holder.hand);
     },
@@ -1156,7 +1148,7 @@ var ability_dict = {
               !isNaN(strength) &&
               strength >= 7 &&
               strength <= 15 &&
-              c.row !== "agile" &&
+              ["close", "ranged", "siege"].includes(c.row) &&
               !c.token &&
               !c.generated
             );
@@ -1167,7 +1159,7 @@ var ability_dict = {
               !isNaN(strength) &&
               strength >= 7 &&
               strength <= 15 &&
-              c.row !== "agile" &&
+              ["close", "ranged", "siege"].includes(c.row) &&
               !c.token &&
               !c.generated
             );
@@ -1250,7 +1242,7 @@ var ability_dict = {
         // REMOVE ORIGINAL FOREVER
         // ====================================
 
-        const targetRowName = picked.row === "all" ? "ranged" : picked.row;
+        const targetRowName = picked.row;
         if (row) {
           const dstRow = board.getRow(
             spawned,
@@ -1781,7 +1773,7 @@ var ability_dict = {
         let bdf = new Card(targetData, card.holder);
 
         bdf.removed.push(() =>
-          setTimeout(() => bdf.holder.grave.removeCard(bdf), 1001),
+          setTimeout(() => removeSpawnFromGrave(bdf), 1001),
         );
 
         await board.addCardToRow(bdf, "close", card.holder);

@@ -1364,7 +1364,7 @@
           },
           "aard": {
             "name": "Witcher Signs: Aard",
-            "description": "Push all enemy units in the opposing row one row back toward Siege, ignoring shields. Playing this card will reduce your total score! Hero cards and a few others ignore the push. "
+            "description": "Push all enemy units in the opposing row one row back toward Siege, ignoring shields. Playing this card will reduce your total score! Hero cards ignore the push. "
           },
           "aid": {
             "name": "Call to Arms",
@@ -2740,7 +2740,7 @@
           },
           "aard": {
             "name": "Znaki Wiedźmińskie: Aard",
-            "description": "Przesuwa wszystkie wrogie jednostki w przeciwległym rzędzie o jeden rząd w stronę Oblężenia, ignorując Tarcze. Zagranie tej karty zmniejsza twój wynik. Bohaterowie i niektóre inne karty ignorują przesunięcie. "
+            "description": "Przesuwa wszystkie wrogie jednostki w przeciwległym rzędzie o jeden rząd w stronę Oblężenia, ignorując Tarcze. Zagranie tej karty zmniejsza twój wynik. Bohaterowie ignorują przesunięcie. "
           },
           "aid": {
             "name": "Wezwanie do Broni",
@@ -4183,7 +4183,7 @@
           },
           "aard": {
             "name": "Heexerzeichen: Aard",
-            "description": "Verschiebe alle feindlichen Einheiten in der gegnerischen Reihe um eine Reihe nach hinten in Richtung der Belagerungsreihe; Schilde werden dabei ignoriert. Das Ausspielen dieser Karte verringert deine Gesamtpunktzahl! Heldenkarten und einige wenige andere Karten sind immun gegen diesen Verschiebeeffekt (internes Spieldesign).. "
+            "description": "Verschiebe alle feindlichen Einheiten in der gegnerischen Reihe um eine Reihe nach hinten in Richtung der Belagerungsreihe; Schilde werden dabei ignoriert. Das Ausspielen dieser Karte verringert deine Gesamtpunktzahl! Helden Karten sind gegen diesen Verschiebungseffekt immun. "
           },
           "aid": {
             "name": "Zu den Waffen!",
@@ -8090,7 +8090,7 @@
       {
         "name": "Vincent Van Gogh: Painting",
         "id": "3036",
-        "deck": "neutral",
+        "deck": "sky",
         "row": "ranged",
         "strength": "1",
         "ability": "powergain",
@@ -9129,9 +9129,9 @@
         "description": ""
       }
     },
-    "audio_yt_vid_soundtrack": "UI3EdZNHB78",
+    "audio_yt_vid_soundtrack": "2Isa4ugEbZI",
     "audio_yt_vid_soundtrack_volume": 90,
-    "tavern_yt_vid": "8o-JI8VRyKo",
+    "tavern_yt_vid": "yu197hlNWK0",
     "tavern_yt_volume": 90
   },
   "texture_pack_url": null

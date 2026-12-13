@@ -129,9 +129,51 @@ function getStartUrl() {
     return url;
 }
 
+const UNINSTALL_FILE = 'uninstall.bat';
+const UNINSTALL_DIRS = ['gwent-launcher', 'gwent-audio', 'GWENT'];
+
+function createUninstallBat() {
+    const file = path.join(path.dirname(process.execPath), UNINSTALL_FILE);
+
+    const color = (code, text) => `echo \x1b[${code}m${text}\x1b[0m`;
+
+    const lines = [
+        '@echo off',
+        'title GWENT uninstall',
+        color(93, 'This removes GWENT data from AppData. Close GWENT first.'),
+        'choice /c YN /m "Continue"',
+        'if errorlevel 2 goto end',
+        ...UNINSTALL_DIRS.map(name => `call :remove "%APPDATA%\\${name}"`),
+        ':end',
+        'echo.',
+        'pause',
+        'exit /b',
+        '',
+        ':remove',
+        'if not exist "%~1" (',
+        '    ' + color(90, '[SKIP] not found: "%~1"'),
+        '    exit /b',
+        ')',
+        'rmdir /s /q "%~1"',
+        'if exist "%~1" (',
+        '    ' + color(91, '[FAIL] could not remove: "%~1"'),
+        ') else (',
+        '    ' + color(92, '[ OK ] removed: "%~1"'),
+        ')',
+        'exit /b'
+    ];
+
+    try {
+        fs.writeFileSync(file, lines.join('\r\n') + '\r\n', 'utf8');
+    } catch (err) {
+        console.error('uninstall.bat error:', err);
+    }
+}
+
 function startServer() {
 
     loadFlags();
+    createUninstallBat();
 
     const serverApp = express();
     const serverApp2 = express();
@@ -146,6 +188,22 @@ function startServer() {
     'gwent-audio',
     'TheRedMineword-3b88b341d8d88a53d597fadefa5d79da4f8e9e7fa770a83375e3ba8bf2e8dc72-0e75b2c62ad3a2968d04487c4826c228f4fab92d'
 );
+
+    serverApp.get('/', (req, res, next) => {
+        if (req.query.lunch) return next();
+
+        const target = new URL(getStartUrl());
+        if (!target.search && !target.hash) return next();
+
+        const current = new URL(req.originalUrl, target.origin);
+        for (const [key, value] of target.searchParams) {
+            current.searchParams.set(key, value);
+        }
+        current.searchParams.set('lunch', '1');
+
+        res.set('Cache-Control', 'no-store');
+        res.redirect(current.pathname + current.search + target.hash);
+    });
 
     serverApp.use((req, res, next) => {
     // Ignore API routes

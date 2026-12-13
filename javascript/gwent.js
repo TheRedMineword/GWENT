@@ -6298,7 +6298,8 @@ class UI {
         console.log("[YT_API] HTML audio playback started");
       })
       .catch((err) => {
-        console.error("[YT_API] HTML audio play() failed", err);
+        if (err?.name !== "AbortError")
+          console.error("[YT_API] HTML audio play() failed", err);
       });
 
     button_is_second_sheet = 1;
@@ -6495,7 +6496,7 @@ class UI {
   toggleMusic() {
     if (button_is_second_sheet === 0) {
       if (buttonmutemode === 0) {
-        this.audio.play();
+        this.audio.play().catch(() => {});
         if (ui.audio?._is_yt ?? false) {
           ui.resumeYouTube();
         }
@@ -6546,7 +6547,7 @@ class UI {
       if (button_is_second_sheet === 1) {
         if (buttonmutemode === 0) {
           buttonmutemode = 1;
-          this.audio.play();
+          this.audio.play().catch(() => {});
           ui.toggleMusic_elem.classList.remove("fade");
           if (ui.audio?._is_yt ?? false) {
             ui.resumeYouTube();
