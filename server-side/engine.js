@@ -2057,7 +2057,7 @@ router.post("/api/bug-report", express.json({ limit: "8kb" }), (req, res) => {
   const b = req.body || {};
   const clean = (v, n) => String(v ?? "").slice(0, n);
   console.error(
-    `[BUG REPORT] kind=${clean(b.kind, 40)} reason=${clean(b.reason, 40)} count=${Number(b.count) || 0} ip=${ip} ua=${clean(b.userAgent, 200)} page=${clean(b.page, 200)}`,
+    `[BUG REPORT] kind=${clean(b.kind, 40)} reason=${clean(b.reason, 40)} count=${Number(b.count) || 0} ip=${ip} ua=${clean(b.userAgent, 200)} page=${clean(b.page, 200)} lang=${clean(b.lang, 20)} hasToken=${!!b.hasToken} hsErr=${clean(b.hsErr, 300)}`,
   );
   res.sendStatus(204);
 });
@@ -2372,7 +2372,15 @@ upgradeHandler = (req, socket, head) => {
     try {
       const authToken = new URL(req.url, "http://x").searchParams.get("auth");
       authOk = handshake.verifyToken(authToken, getClientIp(req));
-    } catch (e) {}
+      const why = handshake.checkToken(authToken, getClientIp(req));
+      if (why !== "ok") {
+        console.log(
+          `[Handshake] ${why} ip=${getClientIp(req)} lang=${String(req.headers["accept-language"] || "?").slice(0, 40)} resume=${req.url.includes("resume=")} ua=${req.headers["user-agent"]}`,
+        );
+      }
+    } catch (e) {
+      console.log("[Handshake] check failed:", e && e.message);
+    }
     if (!authOk) {
       const ip = getClientIp(req);
       console.log(`[Handshake] Bad/missing auth ip=${ip} -> ghosting socket`);

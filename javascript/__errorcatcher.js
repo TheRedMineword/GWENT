@@ -579,10 +579,37 @@ const ERRORS_KEY = "game_errors";
     },
   };
 
+  function explain(message) {
+    if (message !== "Script error.") return message;
+    try {
+      const hidden = Array.from(document.scripts)
+        .filter(
+          (s) =>
+            s.src &&
+            !s.crossOrigin &&
+            new URL(s.src).origin !== location.origin,
+        )
+        .map((s) => s.src.split("?")[0]);
+      return (
+        message +
+        "\nlang=" +
+        navigator.language +
+        " hasToken=" +
+        !!window.authtokensocket +
+        " hsErr=" +
+        (window.__hsErr || []).join("; ") +
+        "\ncross-origin scripts without crossorigin: " +
+        (hidden.join(", ") || "none")
+      );
+    } catch (_) {
+      return message;
+    }
+  }
+
   window.addEventListener("error", function (event) {
     ErrorCatcher.log(
       "JavaScript",
-      event.message || "Unknown error",
+      explain(event.message || "Unknown error"),
       event.filename,
       event.lineno,
       event.colno,

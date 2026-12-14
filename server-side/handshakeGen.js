@@ -1,7 +1,8 @@
 // handshakeGen.js - builds api-js/handshake.js (new obfuscated output on EVERY request)
 const crypto = require("crypto");
 
-const TOKEN_TTL_MS = 190 * 60 * 60 * 1000;
+const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
+const BIND_IP = process.env.HANDSHAKE_BIND_IP === "true";
 const MAX_TOKENS_PER_IP = 60;
 const FORK_WARNING_MS = 12000;
 const MISMATCH_WARNING_MS = 20000;
@@ -26,9 +27,17 @@ function issueToken(ip) {
   return t;
 }
 
+function checkToken(token, ip) {
+  if (!token || token === "N/A") return "missing";
+  const m = tokens.get(String(token));
+  if (!m) return "unknown(server restarted or token evicted)";
+  if (m.exp <= Date.now()) return "expired";
+  if (m.ip !== ip) return BIND_IP ? "ip_mismatch" : "ok(ip_changed)";
+  return "ok";
+}
+
 function verifyToken(token, ip) {
-  const m = token && tokens.get(String(token));
-  return !!(m && m.exp > Date.now() && m.ip === ip);
+  return checkToken(token, ip).startsWith("ok");
 }
 
 function clearTokens() { tokens.clear(); }
@@ -59,6 +68,17 @@ function build({ token, clientVersion, serverVersion, ignorefork }) {
       `var ${v}=typeof ${id()};`,
       `if(${a}<${b - 100 - rnd(50)}){${id()}=${a}}`.replace(/^if\(.*$/, `var ${v}=${a}>${b}?${a}:${b};`),
     ]);
+  };
+
+  const REP = id();
+  const guard = (step, code) => {
+    const e = id(), f = id();
+    return pick([
+      () => `try{${code}}catch(${e}){${REP}(${step},${e})}`,
+      () => `(function(${f}){try{${f}()}catch(${e}){${REP}(${step},${e})}})(function(){${code}});`,
+      () => `var ${f}=function(){${code}};try{${f}.call(this)}catch(${e}){${REP}(${step},${e})}`,
+      () => `for(var ${f}=0;${f}<1;${f}++){try{${code}}catch(${e}){${REP}(${step},${e})}}`,
+    ])();
   };
 
   // two decoder flavours, picked per request
@@ -105,12 +125,14 @@ function build({ token, clientVersion, serverVersion, ignorefork }) {
 ${junk()}
 ${decoderSrc}
 ${junk()}
+function ${REP}(n,e){try{(window.__hsErr=window.__hsErr||[]).push(n+':'+String(e&&e.message||e));console.warn('[hs]',n,e)}catch(_){}}
 var ${A}=[${store.join(",")}];
 var ${L}=[${lookup}];
 var ${T}=${L}.map(function(i){return ${A}[i]}).join('');
 var ${NAME}=${S("authtokensocket")};
 ${junk()}
-try{Object.defineProperty(window,${NAME},{value:${T},writable:false,configurable:false,enumerable:false})}catch(e){}
+${guard(1, `Object.defineProperty(window,${NAME},{value:${T},writable:false,configurable:true,enumerable:false})`)}
+${guard(2, `if(window[${NAME}]!==${T})window[${NAME}]=${T}`)}
 var ${HOSTS}=[${hosts.map(S).join(",")}];
 var ${WR}=null;
 function ${ADD}(kind,title,sub,linkTxt,href,ms){
@@ -142,7 +164,7 @@ function ${TOAST}(){
   ${mismatch ? `${ADD}(1,${S("Socket version mismatch")},${S(`Client expects v${clientVersion}, server is v${serverVersion}. Please refresh.`)},null,null,${MISMATCH_WARNING_MS});
   try{console.warn(${S("[GWENT] socket version mismatch")})}catch(e){}` : ""}
 }
-if(document.body)${TOAST}();else document.addEventListener('DOMContentLoaded',${TOAST});
+${guard(3, `if(!window.__hsUi){window.__hsUi=1;var run=function(){${guard(4, `${TOAST}()`)}};if(document.body)run();else document.addEventListener('DOMContentLoaded',run)}`)}
 `;
   const wrappers = [
     (b) => `(function(){${b}})();`,
@@ -152,4 +174,4 @@ if(document.body)${TOAST}();else document.addEventListener('DOMContentLoaded',${
   return pick(wrappers)(body);
 }
 
-module.exports = { issueToken, verifyToken, clearTokens, build };
+module.exports = { issueToken, verifyToken, checkToken, clearTokens, build };

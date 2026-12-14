@@ -442,7 +442,7 @@ if (isHuman) {
 } else if (isLocalhost && !isElectronLauncher) {
   socket = new ResilientSocket(wsUrl);
 } else {
-  showBrickScreen();
+  // showBrickScreen();
   warn_screen(
     "!!BOT DETECTED!!\nFailed to connect to multiplayer server.\n\nIf you are human report is as bug!\n\n!!BOT DETECTED!!",
   );
@@ -454,15 +454,19 @@ socket.onopen = () => {
 };
 
 socket.onerror = (err) => {
-  console.error("WebSocket error", err);
-  showBrickScreen();
-  warn_screen("Failed to connect to multiplayer server.");
+  if (!globalerrsocketsshowingmessgae ?? false) {
+    console.error("WebSocket error", err);
+    warn_screen("Failed to connect to multiplayer server.");
+    showBrickScreen();
+  }
 };
 
 socket.onclose = (event) => {
   if (event.fatal || !socket._connected) {
-    warn_screen("Failed to start multiplayer, please refresh page!!!");
-    showBrickScreen();
+    if (!globalerrsocketsshowingmessgae ?? false) {
+      warn_screen("Failed to start multiplayer, please refresh page!!!");
+      showBrickScreen();
+    }
   }
 };
 

@@ -1,4 +1,5 @@
 "use strict";
+let globalerrsocketsshowingmessgae = false;
 (function (global) {
   const PING = "1";
   const PONG = "2";
@@ -19,6 +20,27 @@
     w.write(buf);
     w.close();
     return TD.decode(await new Response(ds.readable).arrayBuffer());
+  }
+
+  const AUTH_TEXT = {
+    // Connect it one day to translation strings?
+    en: "Could not verify your connection. Reload the page. If it repeats, turn off VPN or Private Relay.",
+  };
+  function authText(data) {
+    const lang = String(
+      (global.navigator && global.navigator.language) || "en",
+    );
+    const fallback = AUTH_TEXT.en;
+    try {
+      var l = "less";
+      if (data !== null) {
+        l = "";
+      }
+      const key = `interface_specialevents.authfail.reason${l}`;
+      const t = getTranslation(key).replace("%s", data);
+      if (typeof t === "string" && t && t !== key) return t;
+    } catch (e) {}
+    return fallback;
   }
 
   class ResilientSocket {
@@ -61,6 +83,10 @@
       this._tx = Promise.resolve(); // keeps outbound writes in order
       this._ackTimer = null;
       this._retryTimer = null;
+      this._authRetries = 0;
+      this._reauthing = false;
+      this._tokenTried = false;
+      this._openFired = false;
 
       this._watch = setInterval(() => this._tick(), 1000);
       this._onPageHide = (e) => {
@@ -136,7 +162,51 @@
       }
     }
 
+    _httpBase() {
+      const u = new URL(this.url, global.location && global.location.href);
+      return (
+        (u.protocol === "wss:" || u.protocol === "https:"
+          ? "https://"
+          : "http://") + u.host
+      );
+    }
+
+    /** Load handshake.js again to get a new token. Always resolves. */
+    _refreshToken() {
+      return new Promise((resolve) => {
+        try {
+          const doc = global.document;
+          const old = doc.querySelector('script[src*="api-js/handshake.js"]');
+          const src = new URL(
+            old ? old.src : this._httpBase() + "/api-js/handshake.js?v=999999",
+          );
+          src.searchParams.set("_", Date.now());
+          const s = doc.createElement("script");
+          const done = () => {
+            clearTimeout(timer);
+            s.remove();
+            resolve();
+          };
+          const timer = setTimeout(done, 8000);
+          s.crossOrigin = "anonymous";
+          s.onload = s.onerror = done;
+          s.src = src.href;
+          doc.head.appendChild(s);
+        } catch (e) {
+          console.warn("[socket] token refresh failed", e);
+          resolve();
+        }
+      });
+    }
+
     _open() {
+      if (this.closedByUser || this.failed) return;
+      // handshake.js did not run (slow network, blocked): try once before connecting
+      if (!global.authtokensocket && !this._tokenTried) {
+        this._tokenTried = true;
+        this._refreshToken().then(() => this._open());
+        return;
+      }
       let url = this.url;
       if (this.isResume && this.playerId) {
         url +=
@@ -160,9 +230,7 @@
 
       let ws;
       try {
-        ws = new WebSocket(
-          `${url}auth=${window?.authtokensocket ?? "N/A" ?? "N/A"}`,
-        );
+        ws = new WebSocket(`${url}auth=${global.authtokensocket || "N/A"}`);
       } catch (e) {
         return this._lost(e);
       }
@@ -179,7 +247,11 @@
           // fresh connection: server needs no handshake from us, we can send right away
           this.ready = true;
           this._flush();
-          if (typeof this.onopen === "function") this.onopen({ type: "open" });
+          if (!this._openFired) {
+            this._openFired = true;
+            if (typeof this.onopen === "function")
+              this.onopen({ type: "open" });
+          }
         }
       };
 
@@ -275,6 +347,7 @@
           return this._fail(null, "session expired on server");
         }
         this._connected = true;
+        this._authRetries = 0;
         return;
       }
       if (data.type === "resumed") {
@@ -282,6 +355,7 @@
         this._ackUpTo(data.inAck); // server already processed these
         this.lostAt = 0;
         this.attempt = 0;
+        this._authRetries = 0;
         this.isResume = false;
         this.ready = true;
         this._status("resumed", { pending: data.pending });
@@ -290,8 +364,12 @@
       }
 
       // ---- server says our handshake auth was bad/missing (socket is ghosted, not dropped) ----
-      if (data.type === "auth_failed") {
-        this._onAuthFailed(data);
+      if (
+        data.type === "auth_failed" ||
+        data.type === "missing_auth" ||
+        data.type === "invalid_auth"
+      ) {
+        if (this._onAuthFailed(data)) return; // retrying silently
         // keep going: also forwarded to the game below so it can show its own UI
       }
 
@@ -340,13 +418,28 @@
     }
 
     _onAuthFailed(data) {
-      if (this._authFailedHandled) return;
+      if (this._authFailedHandled) return false;
+      if (this._reauthing) return true;
+      if (this._authRetries < 1) {
+        this._authRetries++;
+        this._reauthing = true;
+        const old = this.ws;
+        this.ws = null; // ignore further events from the rejected socket
+        this.ready = false;
+        try {
+          old.close(4000, "reauth"); // also frees the server's ghost slot
+        } catch (e) {}
+        if (this.lostAt) this.lostAt = Date.now();
+        this._status("reauth", { reason: data.reason });
+        this._refreshToken().then(() => {
+          this._reauthing = false;
+          this._open();
+        });
+        return true;
+      }
       this._authFailedHandled = true;
-      const msg =
-        getTranslation("interface_specialevents.authfail.reason").replace(
-          "%s",
-          data.message,
-        ) || getTranslation("interface_specialevents.authfail.reasonless");
+      const msg = authText(data.reason);
+      globalerrsocketsshowingmessgae = true;
       this._status("auth_failed", {
         reason: data.reason,
         attempt: data.attempt,
@@ -367,6 +460,24 @@
       const persistent = !!data.persistent || !!data.report_bug || count >= 3;
 
       try {
+        fetch(this._httpBase() + "/api/bug-report", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          keepalive: true,
+          body: JSON.stringify({
+            kind: "auth_failed",
+            reason: data.reason,
+            count,
+            userAgent: global.navigator.userAgent,
+            lang: global.navigator.language,
+            page: global.location.origin + global.location.pathname,
+            hsErr: (global.__hsErr || []).join("; "),
+            hasToken: !!global.authtokensocket,
+          }),
+        }).catch(() => {});
+      } catch (e) {}
+
+      try {
         if (typeof global.onAuthFailed === "function")
           global.onAuthFailed(data, persistent);
         else if (typeof warn_screen === "function") warn_screen(msg);
@@ -375,6 +486,8 @@
       try {
         this.ws && this.ws.close();
       } catch (e) {}
+      globalerrsocketsshowingmessgae = false;
+      return false;
     }
 
     /** Compatibility with existing code that does socket.addEventListener("message", fn) */
