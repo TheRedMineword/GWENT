@@ -424,6 +424,11 @@ STRNG["en"] = {
     name: "Hellish Cold",
     description:
       "Lets you pick another unit on the board and steal part of its base power, permanently (a shocked unit never drops below a minimum). A shocked hero first loses its hero status, and Hellish Cold becomes a -4 hero instead; later shocks steal power normally. ",
+    },
+    fogofwar: {
+    name: "Fog of War",
+    description:
+      "For %fogturnsofwar% turns covers board in dense fog. During effect of Fog of War no player will see opponent board, what card they played and their strengths. ",
     }
 },
   factions: {
@@ -769,6 +774,7 @@ PanTwardowski: "Master Twardowski", // Master Twardowski/Pan Twardowski; is a fa
                                   // Decided to call him here Master, but other trasnaltion are free to change it
 wildhuntdog: "Hounds of the Wild Hunt",
 styleguide: "Days of Style Guide", // Don't translate this
+    fogofwar: "Fog of War",
   },
   ui: {
     duel: {
@@ -1008,6 +1014,7 @@ styleguide: "Days of Style Guide", // Don't translate this
       "whiteflame2-op_syndicate": "Your opponent copied your leader ability!",
       "whiteflame2-me_nilfgaard": "You copied opponent leader ability!",
       "whiteflame2-me_syndicate": "You copied opponent leader ability!",
+      fogofwar: "Heavy fog has descended\nNo one can see opponent side!"
     },
     notif_side: {
       "ts": "Traveling Spirit <color=#00ff00>%s</color> now visits <color=#add8e6>Sky Kingdom</color>\nUntil: <color=#90D5FF><$enddatelocal></color>",

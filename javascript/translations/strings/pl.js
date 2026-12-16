@@ -510,6 +510,11 @@ STRNG["pl"] = {
     name: "Piekielne Zimno",
     description:
       "Pozwala wybrać inną jednostkę na planszy i na stałe przejąć część jej bazowej siły (wartość siły jednostki poddanej efektowi \"szoku\" nigdy nie spadnie poniżej określonego minimum). Jeśli \"szok\" dotyczy bohatera, traci on najpierw swój status bohatera i staje się jednostką z modyfikatorem -4; w przypadku kolejnych \"szoków\" siła jest przejmowana w standardowy sposób. ",
+    },
+    fogofwar: {
+    name: "Mgła Wojny",
+    description:
+      "Na %fogturnsofwar% tury pokryje planszę w gęstej mgle. Podczas efektu gęstej mgły, nikt nie może zobaczyć strony przeciwnika, ani jaką kartę zagrał lub jaka jest jej siła. ",
     }
 },
     factions: {
@@ -864,6 +869,7 @@ TheWitchers: "W<color=#e91e23>•</color>i<color=#02b2e7>•</color>e<color=#fab
 PanTwardowski: "Master Twardowski",
 wildhuntdog: "Ogar Dzikiego Gonu",
 styleguide: "Days of Style Guide",
+    fogofwar: "Mgła Wojny"
   },
   ui: {
     duel: {
@@ -1103,6 +1109,7 @@ styleguide: "Days of Style Guide",
       "whiteflame2-op_syndicate": "Przeciwnik skopiował zdolność twojego Dowódcy!",
       "whiteflame2-me_nilfgaard": "Skopiowałeś zdolność Dowódcy przeciwnika!",
       "whiteflame2-me_syndicate": "Skopiowałeś zdolność Dowódcy przeciwnika!",
+      fogofwar: "Gęsta mgła opadła\nNikt nie może zobaczyć strony przeciwnika!"
     },
     notif_side: {
       "ts": "Podróżująca Dusza \"<color=#00ff00>%s</color>\" odwiedza teraz <color=#add8e6>Królestwo Nieba</color>!\nWyruszy z powrotem w drogę dnia <color=#90D5FF><$enddatelocal></color>",

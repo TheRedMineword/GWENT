@@ -270,6 +270,14 @@ function buildNotificationTranslations() {
 	content: "Gwent game can't end in a draw! \A Face opponent again till winner is picked!";
 }
 
+#notif-fogofwar {
+\tbackground-image: url(img/icons/card_ability_fogofwar.png);
+}
+
+#notif-fogofwar::after {
+\tcontent: "Heavy fog has descended \\A No one can see opponent side!";
+}
+
 #notif-scol_pick {
 	background-image: url(img/icons/notif_scoiatael.png);
 }
@@ -453,7 +461,10 @@ function translateabilitydict() {
           name: getTranslation(`ability.${ability}.name`),
         }),
         ...(data.description !== undefined && {
-          description: getTranslation(`ability.${ability}.description`),
+          description: getTranslation(`ability.${ability}.description`).replace(
+            "%fogturnsofwar%",
+            fog_of_war_conf?.turns ?? 2 ?? 2,
+          ),
         }),
       },
     ]),

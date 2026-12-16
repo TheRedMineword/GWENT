@@ -366,7 +366,13 @@ window.setupTimedImages = async function (
 
       let moonActive = false;
 
-      if (moon.active && moon.type) {
+      // "_overwritemoonlight": true keeps this theme even during new/full moon
+      const baseImages = active
+        ? config.images[active.content]
+        : config.fallback;
+      const moonBlocked = baseImages?._overwritemoonlight === true;
+
+      if (moon.active && moon.type && !moonBlocked) {
         moonActive = true;
 
         const moonContent = config.moon[moon.type];
@@ -496,7 +502,11 @@ window.setupTimedImages = async function (
               path,
             });
 
-          if (key !== "_animate" && key !== "_theme") {
+          if (
+            key !== "_animate" &&
+            key !== "_theme" &&
+            key !== "_overwritemoonlight"
+          ) {
             if (key === "board") {
               if (debug)
                 console.log("[TimedImages] Updating board background", {

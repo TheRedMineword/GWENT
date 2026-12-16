@@ -3093,7 +3093,7 @@ class Row extends CardContainer {
       var card_id_for_hero = card_info;
       //if (!herocardsdb.includes(card_id_for_hero)) {
       //  herocardsdb.push(card_id_for_hero);
-      if (herocardanim === true) {
+      if (herocardanim === true && !FogOfWar.active) {
         console.log(
           "NEW HERO",
           card,
@@ -3689,8 +3689,10 @@ class Weather extends CardContainer {
       // idk what it is
       tocar("clear", false);
       await sleep(500);
+      if (fog_of_war_conf.clear_weather_lifts) FogOfWar.lift();
       this.clearWeather();
     } else {
+      if (card.abilities.includes("fogofwar")) FogOfWar.cast(card);
       this.changeWeather(
         card,
         (x) => ++this.types[x].count === 1,
@@ -3838,6 +3840,7 @@ class Board {
     } catch (err) {}
     const spawnFlip = source ? null : CardFlipFx.plan(card, null, dest);
     if (spawnFlip) spawnFlip.begin(card.elem);
+    FogOfWar.mark(card);
     let morphed = false;
     if (
       source instanceof Row &&
@@ -3858,6 +3861,7 @@ class Board {
   // Sends and translates a card from the source to a row name associated with the passed player
   async addCardToRow(card, row_name, player, source) {
     let row = this.getRow(card, row_name, player);
+    FogOfWar.mark(card);
     try {
       cartaNaLinha(row.elem.id, card);
     } catch (err) {}
@@ -4001,6 +4005,7 @@ class Game {
   }
 
   async reset() {
+    FogOfWar.lift();
     potions.reset();
     this.firstPlayer;
     this.currPlayer = null;
@@ -4701,6 +4706,7 @@ class Game {
       }
     }
     if (this.currPlayer === player_me) ui.enablePlayer(false);
+    await FogOfWar.onTurnEnd();
     await this.runEffects(this.turnEnd);
     if (this.currPlayer.passed)
       await ui.notification(
@@ -4732,6 +4738,7 @@ class Game {
 
   // Ends the round and may end the game. Determines final scores and the round winner.
   async endRound() {
+    FogOfWar.lift();
     await board.row.forEach((r) => {
       r.updateScore();
     });
@@ -4964,6 +4971,7 @@ class Game {
     }
   }
   async surrenderEnd(winner) {
+    FogOfWar.lift();
     gameInProgress = false;
     setPatchnotesVisible(!gameInProgress);
     player_ssettings_allow(true, true, false);
@@ -5313,6 +5321,7 @@ class Card {
   }
 
   async devilAnimate(duration = 1400) {
+    if (FogOfWar.active) return;
     tocar("hero_anim", false);
     tocar("thedevil", false);
 
@@ -5371,6 +5380,7 @@ class Card {
 
   // Animates an ability effect
   async animate(name, bFade = true, bExpand = true) {
+    if (FogOfWar.active) return;
     await CardFlipFx.whenFlipDone(this.elem);
     var guia = {
       medic: "med",
@@ -5447,6 +5457,7 @@ class Card {
   }
 
   async animate2(name, bFade = true) {
+    if (FogOfWar.active) return;
     await CardFlipFx.whenFlipDone(this.elem);
     const guia = {
       medic: "med",
@@ -5638,7 +5649,10 @@ class Card {
       bg = "power_hero";
       elem.classList.add("hero");
     } else if (card.faction === "weather") {
-      bg = "power_" + card.abilities[0];
+      bg =
+        card.abilities[0] === "fogofwar"
+          ? "power_fogofwar"
+          : "power_" + card.abilities[0];
     } else if (card.faction === "special") {
       bg = "power_" + card.abilities[0];
       elem.classList.add("special");
@@ -6753,6 +6767,15 @@ class UI {
     //   console.log("showPreviewVisuals", card);
     this.previewCard = card;
     this.preview.classList.remove("hide");
+    if (FogOfWar.hides(card)) {
+      this.preview.getElementsByClassName("card-lg")[0].style.backgroundImage =
+        FogOfWar.unknownImage();
+      this.preview
+        .getElementsByClassName("card-description")[0]
+        .classList.add("hide");
+      GwentOverlay.show("preview", "???");
+      return;
+    }
     const faction =
       card?.row === "leader"
         ? (white_flame_lg_faction?.[card.holder?.tag] ?? card.faction)
@@ -7016,6 +7039,12 @@ class UI {
 
   // Displays a cancellable Carousel for all cards in a container
   async viewCardsInContainer(container, action) {
+    if (
+      FogOfWar.active &&
+      (container === player_op.grave ||
+        container.cards.some((c) => FogOfWar.hides(c)))
+    )
+      return;
     if (!action) {
       action = function () {
         return this.cancel();
@@ -7685,6 +7714,7 @@ const CardFlipFx = {
   },
 
   cfg() {
+    if (FogOfWar.active) return null;
     try {
       if (typeof CARD_FLIP_CONFIG === "undefined") return null;
       const c = CARD_FLIP_CONFIG;
@@ -9630,6 +9660,7 @@ var lastSound = "";
 
 // Plays the card's own placement sound (card data field `sfx`), if it has one.
 function playCardSfx(card) {
+  if (FogOfWar.active) return;
   try {
     const name = card?.sfx;
     if (typeof name !== "string" || name === "") return;
@@ -9844,6 +9875,7 @@ if (debuglunchcustomcards) {
 }
 
 function cartaNaLinha(id, carta) {
+  if (FogOfWar.active) return;
   if (id.charAt(0) == "f") {
     if (!carta.hero) {
       if (!card.isDecoy) {

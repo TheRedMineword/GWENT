@@ -1222,6 +1222,43 @@
       "sparkDurationMinMs": 600,
       "sparkDurationVarianceMs": 500
     },
+    "fog_of_war_conf": {
+      "turns": 2,
+      "clear_weather_lifts": true,
+      "banner_ms": 3000,
+      "rise_ms": 2800,
+      "lift_ms": 2200,
+      "tint_fade_ms": 1500,
+      "veil_delay_ms": 600,
+      "veil_fade_in_ms": 1400,
+      "veil_fade_out_ms": 1400,
+      "blob_stagger_ms": 450,
+      "fog_color": "135,141,149",
+      "fog_opacity": 0.8,
+      "tint_color": "125,132,141",
+      "tint_opacity": 0.45,
+      "tint_vignette": "70,76,84",
+      "veil_color_center": "168,173,180",
+      "veil_color_edge": "132,138,146",
+      "veil_opacity": 0.9,
+      "veil_open_opacity": 0.45,
+      "row_shadow": "inset 0 0 1.8vw 0.3vw rgba(0,0,0,.45)",
+      "row_shadow_open": "inset 0 0 1.2vw rgba(218,165,32,.8)",
+      "card_back_bg": "#15171a",
+      "card_back_border": "#5c636b",
+      "card_back_mark": "#9aa3ad",
+      "audio_enabled": true,
+      "audio_open_hz": 20000,
+      "audio_muffle_hz": 900,
+      "audio_q": 0.7,
+      "audio_distortion": 0.15,
+      "audio_volume": 0.7,
+      "audio_wobble_hz": 0.25,
+      "audio_wobble_depth_hz": 120,
+      "audio_fade_in_ms": 1500,
+      "audio_fade_out_ms": 2200,
+      "puff_color": "175,182,190"
+    },
     "always_full_timer_in_patchnotes": true,
     "STRNG": {
       "failure": {
@@ -1593,6 +1630,10 @@
           "iceshock": {
             "name": "Hellish Cold",
             "description": "Lets you pick another unit on the board and steal part of its base power, permanently (a shocked unit never drops below a minimum). A shocked hero first loses its hero status, and Hellish Cold becomes a -4 hero instead; later shocks steal power normally. "
+          },
+          "fogofwar": {
+            "name": "Fog of War",
+            "description": "For %fogturnsofwar% turns covers board in dense fog. During effect of Fog of War no player will see opponent board, what card they played and their strengths. "
           }
         },
         "factions": {
@@ -1931,7 +1972,8 @@
           "TheWitchers": "W\u003Ccolor=#e91e23\u003E•\u003C/color\u003Ei\u003Ccolor=#02b2e7\u003E•\u003C/color\u003Et\u003Ccolor=#fabc16\u003E•\u003C/color\u003Ec\u003Ccolor=#e91e23\u003E•\u003C/color\u003Eh\u003Ccolor=#02b2e7\u003E•\u003C/color\u003Ee\u003Ccolor=#fabc16\u003E•\u003C/color\u003Er\u003Ccolor=#e91e23\u003E•\u003C/color\u003Es",
           "PanTwardowski": "Master Twardowski",
           "wildhuntdog": "Hounds of the Wild Hunt",
-          "styleguide": "Days of Style Guide"
+          "styleguide": "Days of Style Guide",
+          "fogofwar": "Fog of War"
         },
         "ui": {
           "duel": {
@@ -2139,7 +2181,8 @@
             "whiteflame2-op_nilfgaard": "Your opponent copied your leader ability!",
             "whiteflame2-op_syndicate": "Your opponent copied your leader ability!",
             "whiteflame2-me_nilfgaard": "You copied opponent leader ability!",
-            "whiteflame2-me_syndicate": "You copied opponent leader ability!"
+            "whiteflame2-me_syndicate": "You copied opponent leader ability!",
+            "fogofwar": "Heavy fog has descended\nNo one can see opponent side!"
           },
           "notif_side": {
             "ts": "Traveling Spirit \u003Ccolor=#00ff00\u003E%s\u003C/color\u003E now visits \u003Ccolor=#add8e6\u003ESky Kingdom\u003C/color\u003E\nUntil: \u003Ccolor=#90D5FF\u003E\u003C$enddatelocal\u003E\u003C/color\u003E",
@@ -2969,6 +3012,10 @@
           "iceshock": {
             "name": "Piekielne Zimno",
             "description": "Pozwala wybrać inną jednostkę na planszy i na stałe przejąć część jej bazowej siły (wartość siły jednostki poddanej efektowi \"szoku\" nigdy nie spadnie poniżej określonego minimum). Jeśli \"szok\" dotyczy bohatera, traci on najpierw swój status bohatera i staje się jednostką z modyfikatorem -4; w przypadku kolejnych \"szoków\" siła jest przejmowana w standardowy sposób. "
+          },
+          "fogofwar": {
+            "name": "Mgła Wojny",
+            "description": "Na %fogturnsofwar% tury pokryje planszę w gęstej mgle. Podczas efektu gęstej mgły, nikt nie może zobaczyć strony przeciwnika, ani jaką kartę zagrał lub jaka jest jej siła. "
           }
         },
         "factions": {
@@ -3307,7 +3354,8 @@
           "TheWitchers": "W\u003Ccolor=#e91e23\u003E•\u003C/color\u003Ei\u003Ccolor=#02b2e7\u003E•\u003C/color\u003Ee\u003Ccolor=#fabc16\u003E•\u003C/color\u003Ed\u003Ccolor=#e91e23\u003E•\u003C/color\u003Eź\u003Ccolor=#02b2e7\u003E•\u003C/color\u003Em\u003Ccolor=#fabc16\u003E•\u003C/color\u003Ei\u003Ccolor=#e91e23\u003E•\u003C/color\u003En\u003Ccolor=#02b2e7\u003E•\u003C/color\u003Ei",
           "PanTwardowski": "Master Twardowski",
           "wildhuntdog": "Ogar Dzikiego Gonu",
-          "styleguide": "Days of Style Guide"
+          "styleguide": "Days of Style Guide",
+          "fogofwar": "Mgła Wojny"
         },
         "ui": {
           "duel": {
@@ -3515,7 +3563,8 @@
             "whiteflame2-op_nilfgaard": "Przeciwnik skopiował zdolność twojego Dowódcy",
             "whiteflame2-op_syndicate": "Przeciwnik skopiował zdolność twojego Dowódcy!",
             "whiteflame2-me_nilfgaard": "Skopiowałeś zdolność Dowódcy przeciwnika!",
-            "whiteflame2-me_syndicate": "Skopiowałeś zdolność Dowódcy przeciwnika!"
+            "whiteflame2-me_syndicate": "Skopiowałeś zdolność Dowódcy przeciwnika!",
+            "fogofwar": "Gęsta mgła opadła\nNikt nie może zobaczyć strony przeciwnika!"
           },
           "notif_side": {
             "ts": "Podróżująca Dusza \"\u003Ccolor=#00ff00\u003E%s\u003C/color\u003E\" odwiedza teraz \u003Ccolor=#add8e6\u003EKrólestwo Nieba\u003C/color\u003E!\nWyruszy z powrotem w drogę dnia \u003Ccolor=#90D5FF\u003E\u003C$enddatelocal\u003E\u003C/color\u003E",
@@ -8745,6 +8794,16 @@
         "count": "1",
         "isDecoy": true,
         "isDecoyMath": false
+      },
+      {
+        "name": "Fog of War",
+        "id": "1065",
+        "deck": "weather",
+        "row": "",
+        "strength": "0",
+        "ability": "fogofwar",
+        "filename": "fogofwar",
+        "count": "1"
       }
     ],
     "factions": {
@@ -9124,12 +9183,16 @@
         "name": "",
         "description": ""
       },
+      "fogofwar": {
+        "name": "Fog of War",
+        "description": "Heavy fog covers the battlefield. Scores and the opponent's side are hidden, then the card is discarded."
+      },
       "motherscare": {
         "name": "",
         "description": ""
       }
     },
-    "audio_yt_vid_soundtrack": "2Isa4ugEbZI",
+    "audio_yt_vid_soundtrack": "UI3EdZNHB78",
     "audio_yt_vid_soundtrack_volume": 90,
     "tavern_yt_vid": "yu197hlNWK0",
     "tavern_yt_volume": 90

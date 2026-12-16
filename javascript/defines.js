@@ -27,6 +27,59 @@ let deckbank_slider_left = true;
 let deckbank_slider_right = false;
 let deckbank_disable_sliders = true;
 
+var fog_of_war_conf = {
+  // gameplay
+  turns: 2,
+  clear_weather_lifts: true,
+  banner_ms: 3000,
+
+  // animation timing (ms)
+  rise_ms: 2800,
+  lift_ms: 2200,
+  tint_fade_ms: 1500,
+  veil_delay_ms: 600,
+  veil_fade_in_ms: 1400,
+  veil_fade_out_ms: 1400,
+  blob_stagger_ms: 450,
+
+  // board fog (rolling clouds)
+  fog_color: "135,141,149",
+  fog_opacity: 0.8,
+
+  // screen-corner tint
+  tint_color: "125,132,141",
+  tint_opacity: 0.45,
+  tint_vignette: "70,76,84",
+
+  // opponent row veils (light gray, not dark)
+  veil_color_center: "168,173,180",
+  veil_color_edge: "132,138,146",
+  veil_opacity: 0.9,
+  veil_open_opacity: 0.45,
+  row_shadow: "inset 0 0 1.8vw 0.3vw rgba(0,0,0,.45)",
+  row_shadow_open: "inset 0 0 1.2vw rgba(218,165,32,.8)",
+
+  // hidden card back (dark)
+  card_back_bg: "#15171a",
+  card_back_border: "#5c636b",
+  card_back_mark: "#9aa3ad",
+
+  // audio: fog muffles + slightly distorts music and sound effects
+  audio_enabled: true,
+  audio_open_hz: 20000,
+  audio_muffle_hz: 900,
+  audio_q: 0.7,
+  audio_distortion: 0.15,
+  audio_volume: 0.7,
+  audio_wobble_hz: 0.25,
+  audio_wobble_depth_hz: 120,
+  audio_fade_in_ms: 1500,
+  audio_fade_out_ms: 2200,
+
+  // smoke puff over the fog card
+  puff_color: "175,182,190",
+};
+
 function applyDeckBankSliderSide() {
   try {
     const cardBank = document.getElementById("card-bank");
@@ -1743,6 +1796,7 @@ let ThisDef = {
     LEADER_HINT_CONFIG: deepClone(LEADER_HINT_CONFIG),
     CAROUSEL_ANIM_CONFIG: deepClone(CAROUSEL_ANIM_CONFIG),
     coin_cnfg: deepClone(coin_cnfg),
+    fog_of_war_conf: deepClone(fog_of_war_conf),
   },
 };
 

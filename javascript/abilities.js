@@ -2948,6 +2948,11 @@ var ability_dict = {
       row.removeCard(card);
     },
   },
+  fogofwar: {
+    name: "Fog of War",
+    description:
+      "Heavy fog covers the battlefield. Scores and the opponent's side are hidden, then the card is discarded.",
+  },
   motherscare: {
     name: "",
     description: "",
@@ -3226,3 +3231,453 @@ ability_dict = translateabilitydict();
 loadingscreenupdate(
   `ability_dict lenght is ${Object.keys(ability_dict).length}!`,
 );
+
+const FogAudio = {
+  chain: null,
+  music: new WeakMap(),
+
+  ctx() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) throw new Error("no AudioContext");
+    if (!_sfxCtx) _sfxCtx = new AC();
+    if (_sfxCtx.state === "suspended") _sfxCtx.resume();
+    return _sfxCtx;
+  },
+
+  wants() {
+    return !!fog_of_war_conf.audio_enabled && FogOfWar.active;
+  },
+
+  curve(amount) {
+    const k = 1 + Math.max(0, Math.min(1, amount)) * 4;
+    const n = 1024;
+    const c = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i / (n - 1)) * 2 - 1;
+      c[i] = Math.tanh(k * x) / k;
+    }
+    return c;
+  },
+
+  build() {
+    if (this.chain) return this.chain;
+    const cf = fog_of_war_conf;
+    const c = this.ctx();
+    const input = c.createGain();
+    const dry = c.createGain();
+    const wet = c.createGain();
+    const out = c.createGain();
+    const lp = c.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = cf.audio_open_hz;
+    lp.Q.value = cf.audio_q;
+    const shaper = c.createWaveShaper();
+    shaper.curve = this.curve(cf.audio_distortion);
+    shaper.oversample = "2x";
+    wet.gain.value = 0;
+    input.connect(dry).connect(out);
+    input.connect(lp).connect(shaper).connect(wet).connect(out);
+    const limiter = c.createDynamicsCompressor();
+    limiter.threshold.value = -14;
+    limiter.knee.value = 6;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.15;
+    out.connect(limiter).connect(c.destination);
+    const osc = c.createOscillator();
+    const wobble = c.createGain();
+    osc.frequency.value = cf.audio_wobble_hz;
+    wobble.gain.value = 0;
+    osc.connect(wobble).connect(lp.frequency);
+    osc.start();
+    this.chain = { input, dry, wet, out, lp, wobble };
+    return this.chain;
+  },
+
+  sfxTarget() {
+    return this.wants() ? this.build().input : this.ctx().destination;
+  },
+
+  attachMusic() {
+    try {
+      const el = ui.audio;
+      if (!(el instanceof HTMLMediaElement) || this.music.has(el)) return;
+      const chain = this.build();
+      const src = this.ctx().createMediaElementSource(el);
+      src.connect(chain.input);
+      this.music.set(el, src);
+    } catch (e) {
+      console.log("[fog audio] could not attach music", e);
+    }
+  },
+
+  set(active, ms) {
+    try {
+      const cf = fog_of_war_conf;
+      const k = this.build();
+      const t = this.ctx().currentTime;
+      const to = (param, v) => {
+        param.cancelScheduledValues(t);
+        if (!ms) param.setValueAtTime(v, t);
+        else param.setTargetAtTime(v, t, Math.max(0.01, ms / 3000));
+      };
+      to(k.dry.gain, active ? 0 : 1);
+      to(k.wet.gain, active ? 1 : 0);
+      to(k.out.gain, active ? cf.audio_volume : 1);
+      to(k.lp.frequency, active ? cf.audio_muffle_hz : cf.audio_open_hz);
+      to(k.wobble.gain, active ? cf.audio_wobble_depth_hz : 0);
+    } catch (e) {
+      console.log("[fog audio] set failed", e);
+    }
+  },
+
+  engage() {
+    if (!fog_of_war_conf.audio_enabled) return;
+    this.attachMusic();
+    this.set(true, fog_of_war_conf.audio_fade_in_ms);
+  },
+
+  release(instant) {
+    if (!this.chain) return;
+    this.set(false, instant ? 0 : fog_of_war_conf.audio_fade_out_ms);
+  },
+};
+
+const FogOfWar = {
+  active: false,
+  card: null,
+  moves: 0,
+  veils: [],
+  observer: null,
+
+  hides(card) {
+    return (
+      this.active &&
+      !!card &&
+      card.holder === player_op &&
+      !card.abilities?.includes("fogofwar")
+    );
+  },
+
+  mark(card) {
+    card?.elem?.classList.toggle("fow-unknown", this.hides(card));
+  },
+
+  cast(card) {
+    this.card = card;
+    this.moves = 0;
+    if (this.active) return;
+    this.active = true;
+    this.injectStyle();
+    document.body.classList.add("gw-fow");
+    FogAudio.engage();
+    [...board.row.flatMap((r) => r.cards), ...weather.cards].forEach((c) =>
+      this.mark(c),
+    );
+    this.createVeils();
+    this.tint = document.createElement("div");
+    this.tint.className = "fow-tint";
+    document.body.appendChild(this.tint);
+    this.tint.animate(
+      [{ opacity: 0 }, { opacity: 1 }],
+      fog_of_war_conf.tint_fade_ms,
+    );
+    this.boardEffect(true);
+    ui.notification("fogofwar", fog_of_war_conf.banner_ms);
+    this.cardEffect(card, true);
+  },
+
+  async onTurnEnd() {
+    if (!this.active) return;
+    this.moves++;
+    if (this.moves < 1 + 2 * Math.max(1, fog_of_war_conf.turns)) return;
+    await this.end();
+  },
+
+  async end() {
+    if (!this.active) return;
+    this.lift();
+    await sleep(fog_of_war_conf.lift_ms);
+    for (const card of weather.cards.filter((c) =>
+      c.abilities.includes("fogofwar"),
+    )) {
+      const vanish = await this.cardEffect(card, false);
+      await board.toGrave(card, weather);
+      vanish?.cancel();
+    }
+  },
+
+  boardEffect(appear) {
+    const c = fog_of_war_conf;
+    const layer = document.createElement("div");
+    layer.className = "fow-board";
+    Object.assign(layer.style, {
+      position: "fixed",
+      inset: "0",
+      overflow: "hidden",
+      pointerEvents: "none",
+      zIndex: "90",
+    });
+    const clouds = [
+      [10, 75, 70, 1],
+      [50, 85, 80, 0.85],
+      [90, 70, 70, 1],
+      [25, 45, 65, 0.9],
+      [75, 40, 65, 0.8],
+      [50, 15, 75, 0.9],
+    ];
+    const dur = appear ? c.rise_ms : c.lift_ms;
+    const anims = clouds.map(([x, y, size, shade], i) => {
+      const el = document.createElement("div");
+      const a = (c.fog_opacity * shade).toFixed(3);
+      Object.assign(el.style, {
+        position: "absolute",
+        left: x + "%",
+        top: y + "%",
+        width: size + "vmax",
+        height: size + "vmax",
+        marginLeft: -size / 2 + "vmax",
+        marginTop: -size / 2 + "vmax",
+        borderRadius: "50%",
+        background: `radial-gradient(closest-side, rgba(${c.fog_color},${a}) 0%, rgba(${c.fog_color},${(a * 0.6).toFixed(3)}) 45%, rgba(${c.fog_color},0) 100%)`,
+        willChange: "transform, opacity",
+      });
+      layer.appendChild(el);
+      const frames = appear
+        ? [
+            { transform: "translateY(55vh) scale(.9)", opacity: 0 },
+            { transform: "translateY(0) scale(1.05)", opacity: 1, offset: 0.5 },
+            { transform: "translateY(-30vh) scale(1.2)", opacity: 0 },
+          ]
+        : [
+            { transform: "translateY(0) scale(1)", opacity: 0 },
+            {
+              transform: "translateY(-8vh) scale(1.05)",
+              opacity: 1,
+              offset: 0.3,
+            },
+            { transform: "translateY(-60vh) scale(1.25)", opacity: 0 },
+          ];
+      const stagger = (i / (clouds.length - 1)) * c.blob_stagger_ms;
+      return el.animate(frames, {
+        duration: Math.max(200, dur - c.blob_stagger_ms),
+        delay: stagger,
+        easing: "ease-in-out",
+        fill: "both",
+      }).finished;
+    });
+    document.body.appendChild(layer);
+    Promise.all(anims).then(
+      () => layer.remove(),
+      () => layer.remove(),
+    );
+  },
+
+  reset() {
+    FogAudio.release(true);
+    this.observer?.disconnect();
+    this.active = false;
+    this.card = null;
+    this.moves = 0;
+    this.veils = [];
+    this.tint = null;
+    document
+      .querySelectorAll(".fow-veil, .fow-tint, .fow-board")
+      .forEach((e) => e.remove());
+    document.body.classList.remove("gw-fow");
+    document
+      .querySelectorAll(".fow-unknown")
+      .forEach((e) => e.classList.remove("fow-unknown"));
+  },
+
+  lift() {
+    if (!this.active) return;
+    this.active = false;
+    FogAudio.release();
+    this.boardEffect(false);
+    const tint = this.tint;
+    tint
+      ?.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: fog_of_war_conf.lift_ms,
+        fill: "forwards",
+      })
+      .finished.then(() => tint.remove());
+    this.card = null;
+    this.moves = 0;
+    this.observer?.disconnect();
+    this.veils.forEach(({ el }) =>
+      el
+        .animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: fog_of_war_conf.veil_fade_out_ms,
+          easing: "ease-in-out",
+          fill: "forwards",
+        })
+        .finished.then(() => el.remove()),
+    );
+    this.veils = [];
+    document.body.classList.remove("gw-fow");
+    document
+      .querySelectorAll(".fow-unknown")
+      .forEach((e) => e.classList.remove("fow-unknown"));
+  },
+
+  createVeils() {
+    this.veils = [0, 1, 2].map((i) => {
+      const el = document.createElement("div");
+      el.className = "fow-veil";
+      el.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: fog_of_war_conf.veil_fade_in_ms,
+        delay: fog_of_war_conf.veil_delay_ms,
+        easing: "ease-in-out",
+        fill: "backwards",
+      });
+      const row = board.row[i];
+      if (getComputedStyle(row.elem_parent).position === "static")
+        row.elem_parent.style.position = "relative";
+      el.addEventListener("click", (e) => e.stopPropagation());
+      row.elem_parent.appendChild(el);
+      return { el, row };
+    });
+    this.observer = new MutationObserver(() => this.refresh());
+    const watch = (e) =>
+      e &&
+      this.observer.observe(e, {
+        attributes: true,
+        attributeFilter: ["class"],
+      });
+    this.veils.forEach(({ row }) => {
+      watch(row.elem);
+      watch(row.elem_special);
+    });
+    watch(document.getElementById("carousel"));
+    this.refresh();
+  },
+
+  refresh() {
+    const carousel = document.getElementById("carousel");
+    const carouselOpen = carousel && !carousel.classList.contains("hide");
+    for (const { el, row } of FogOfWar.veils) {
+      el.style.display = carouselOpen ? "none" : "block";
+      el.classList.toggle(
+        "fow-open",
+        row.elem.classList.contains("row-selectable") ||
+          row.elem_special.classList.contains("row-selectable"),
+      );
+    }
+  },
+
+  unknownImage() {
+    const c = fog_of_war_conf;
+    return `url("data:image/svg+xml,${encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 140" preserveAspectRatio="none"><rect width="100" height="140" fill="' +
+        c.card_back_bg +
+        '"/><rect x="4" y="4" width="92" height="132" fill="none" stroke="' +
+        c.card_back_border +
+        '" stroke-width="2"/><text x="50" y="92" font-size="70" font-family="serif" text-anchor="middle" fill="' +
+        c.card_back_mark +
+        '">?</text></svg>',
+    )}")`;
+  },
+
+  fogTexture(rgb, gain, seed, freq) {
+    const [r, g, b] = rgb.split(",").map((n) => (Number(n) / 255).toFixed(3));
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="300" viewBox="0 0 600 300" preserveAspectRatio="none">` +
+      `<filter id="n" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">` +
+      `<feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="4" seed="${seed}" stitchTiles="stitch"/>` +
+      `<feColorMatrix values="0 0 0 0 ${r} 0 0 0 0 ${g} 0 0 0 0 ${b} 0 0 0 ${gain} ${(-gain * 0.55).toFixed(2)}"/>` +
+      `</filter><rect width="100%" height="100%" filter="url(#n)"/></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  },
+
+  injectStyle() {
+    if (document.getElementById("fow-style")) return;
+    const c = fog_of_war_conf;
+    const s = document.createElement("style");
+    s.id = "fow-style";
+    s.textContent = `
+      .gw-fow .card.fow-unknown,
+      .gw-fow #field-op .card,
+      .gw-fow #grave-op .card,
+      .gw-fow #leader-op .card { background-image: ${this.unknownImage()} !important; background-size: 100% 100% !important; }
+      .gw-fow .card.fow-unknown > *,
+      .gw-fow #field-op .card > *,
+      .gw-fow #grave-op .card > *,
+      .gw-fow #leader-op .card > * { visibility: hidden !important; }
+
+      .gw-fow [class*="row-score-"] { color: transparent !important; text-shadow: none !important; }
+      .gw-fow #score-total-me > :first-child,
+      .gw-fow #score-total-op > :first-child { position: relative; color: transparent !important; text-shadow: none !important; }
+      .gw-fow #score-total-me > :first-child::after,
+      .gw-fow #score-total-op > :first-child::after { content: "?"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #111; }
+      .gw-fow .score-leader::before, .gw-fow .score-leader::after { visibility: hidden; }
+
+      .fow-tint { position: fixed; inset: 0; z-index: 41; pointer-events: none;
+        background:
+          radial-gradient(circle at 0 0, rgba(${c.tint_color},${c.tint_opacity}), transparent 38%),
+          radial-gradient(circle at 100% 0, rgba(${c.tint_color},${c.tint_opacity}), transparent 38%),
+          radial-gradient(circle at 0 100%, rgba(${c.tint_color},${c.tint_opacity}), transparent 38%),
+          radial-gradient(circle at 100% 100%, rgba(${c.tint_color},${c.tint_opacity}), transparent 38%),
+          radial-gradient(ellipse at center, transparent 50%, rgba(${c.tint_vignette},.4) 100%); }
+
+      .fow-veil { position: absolute; inset: 0; z-index: 40; pointer-events: auto; overflow: hidden;
+        background: linear-gradient(180deg, rgba(${c.veil_color_center},${c.veil_opacity}), rgba(${c.veil_color_edge},${c.veil_opacity}));
+        box-shadow: ${c.row_shadow};
+        -webkit-mask-image: linear-gradient(to right, transparent, #000 ${c.veil_feather_x}, #000 calc(100% - ${c.veil_feather_x}), transparent), linear-gradient(to bottom, transparent, #000 ${c.veil_feather_y}, #000 calc(100% - ${c.veil_feather_y}), transparent);
+        -webkit-mask-composite: source-in;
+        mask-image: linear-gradient(to right, transparent, #000 ${c.veil_feather_x}, #000 calc(100% - ${c.veil_feather_x}), transparent), linear-gradient(to bottom, transparent, #000 ${c.veil_feather_y}, #000 calc(100% - ${c.veil_feather_y}), transparent);
+        mask-composite: intersect; }
+      .fow-veil::before, .fow-veil::after { content: ""; position: absolute; inset: 0; background-repeat: repeat-x; pointer-events: none; }
+      .fow-veil::before { background-image: ${this.fogTexture(c.veil_light ?? "205,212,220", c.veil_light_opacity ?? 1.2, 7, "0.006 0.035")}; background-size: 38vw 100%; animation: fow-drift-a ${c.veil_drift_light_s ?? 40}s linear infinite; }
+      .fow-veil::after { background-image: ${this.fogTexture(c.veil_dark ?? "70,78,90", c.veil_dark_opacity ?? 1.1, 21, "0.009 0.05")}; background-size: 55vw 100%; animation: fow-drift-b ${c.veil_drift_dark_s ?? 60}s linear infinite; }
+      .fow-veil.fow-open { pointer-events: none; background: rgba(${c.veil_color_center},${c.veil_open_opacity}); box-shadow: ${c.row_shadow_open}; -webkit-mask-image: none; mask-image: none; }
+      .fow-veil.fow-open::before, .fow-veil.fow-open::after { opacity: .4; }
+      @keyframes fow-drift-a { from { background-position-x: 0; } to { background-position-x: 38vw; } }
+      @keyframes fow-drift-b { from { background-position-x: 0; } to { background-position-x: -55vw; } }
+
+    `;
+    document.head.appendChild(s);
+  },
+
+  async cardEffect(card, appear) {
+    const el = card?.elem;
+    if (!el?.isConnected) return null;
+    const hidden = {
+      opacity: 0,
+      filter: "blur(12px) brightness(2)",
+      scale: "1.6",
+    };
+    const shown = { opacity: 1, filter: "blur(0px) brightness(1)", scale: "1" };
+    const r = el.getBoundingClientRect();
+    const puff = document.createElement("div");
+    Object.assign(puff.style, {
+      position: "fixed",
+      left: r.left + "px",
+      top: r.top + "px",
+      width: r.width + "px",
+      height: r.height + "px",
+      borderRadius: "50%",
+      pointerEvents: "none",
+      zIndex: "99",
+      background: `radial-gradient(circle, rgba(${fog_of_war_conf.puff_color},.9), rgba(${fog_of_war_conf.puff_color},.45) 45%, transparent 70%)`,
+    });
+    document.body.appendChild(puff);
+    puff
+      .animate(
+        [
+          { transform: "scale(.4)", opacity: 0 },
+          { opacity: 1, offset: 0.35 },
+          { transform: "scale(3)", opacity: 0 },
+        ],
+        { duration: 1200, easing: "ease-out" },
+      )
+      .finished.then(() => puff.remove());
+    const anim = el.animate(appear ? [hidden, shown] : [shown, hidden], {
+      duration: 900,
+      easing: "ease-in-out",
+      fill: appear ? "none" : "forwards",
+    });
+    await anim.finished;
+    return anim;
+  },
+};

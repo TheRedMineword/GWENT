@@ -3779,7 +3779,17 @@ var card_dict_base = [
     isDecoy: true,
     isDecoyMath: false,
   },
-]; //sky_styleguide.jpg
+  {
+    name: "Fog of War",
+    id: "1065",
+    deck: "weather",
+    row: "",
+    strength: "0",
+    ability: "fogofwar",
+    filename: "fogofwar",
+    count: "1",
+  },
+];
 let pickedfakecard = { a: false, b: null };
 
 var card_dict = deepClone(card_dict_base);
