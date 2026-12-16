@@ -63,6 +63,7 @@ https://pngtree.com/freebackground/vintage-crinkled-paper-texture-aged-brown-bac
 - The Witchers (joke card): https://www.reddit.com/r/witcher/comments/6ms22z/grealt_lambert_and_eskel_yennefer_dress_cosplay/
 - Master Twardowski: Autorstwa Michał Kluczewski – "Tygodnik Ilustrowany" 1876, nr 21, Domena publiczna, https://commons.wikimedia.org/wiki/Special:Redirect/page/58881430
 - Hound of wild hunt: https://witcher.fandom.com/wiki/Hound_of_the_Wild_Hunt
+- Fog of Wars uses https://witcher.fandom.com/wiki/File:Gwent_cardart_monsters_ancient_foglet.jpg
 > Some card/mechanics/assets are used from other project like this (For example: RandomPianist/gwent-classic-v3.1, other similar project are mentioned at start of this copyright notice)
 
 
