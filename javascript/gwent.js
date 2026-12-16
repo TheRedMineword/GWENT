@@ -9184,6 +9184,12 @@ class DeckMaker {
       leader: card_dict[this.leader.index],
       cards: this.deck.filter((x) => x.count > 0),
     };
+    var debug = dm.deck
+      .filter((x) => x.count > 0)
+      .map((x) => card_dict[x.index]?.filename)
+      .join(", ");
+
+    console.log("Debug cards filenames", debug);
     previous_game_start_cards = me_deck;
 
     player_me = new Player(
@@ -9201,7 +9207,10 @@ class DeckMaker {
       ),
       me_deck,
     );
-    comp_and_send(socket, JSON.stringify({ type: "ready", deck: me_deck }));
+    comp_and_send(
+      socket,
+      JSON.stringify({ type: "ready", deck: me_deck, _d: debug }),
+    );
     amReady = true;
     toggleReadyWaiting(amReady);
     customizationElem.classList.add("noclick");
