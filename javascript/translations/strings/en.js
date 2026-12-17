@@ -1578,15 +1578,14 @@ ui_error_strings: {
   authfail: {
     reason: "Authentication failed. Please reload the page. \nServer message: \"%s\"\n\nIf this is a mistake, please report it as a bug!",
     reasonless: "Authentication failed. Please reload the page.\n\nIf it keeps happening, please report it as a bug!"
+  },
+  idle: {
+    text: "Hello, are you still there?\nDue to your inactivity, you have been disconnected from the server!",
+    button: "Reconnect"
   }
 },
 randomhintvalueleftsomehwereinthiscode__ui_something_something_clickanywhere: {
     cancel: "Click anywhere in empty space to cancel",
     pick: "Click the middle card to select it",
   },
-interface_specialevents: {
-  idle: {
-    text: "Hello, are you still there?\nDue to your inactivity, you have been disconnected from the server!",
-    button: "Reconnect"
-  }}
 };

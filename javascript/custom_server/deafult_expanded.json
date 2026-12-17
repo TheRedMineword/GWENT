@@ -2696,6 +2696,23 @@
           }
         },
         "interface_specialevents": {
+          "match": {
+            "topic": "STEALMATE",
+            "reasons": {
+              "fall": "Server Message: \"%s\", Match Cancelled",
+              "server_update": "Match Cancelled; Game was updated and clients are about to restart",
+              "softlock": "Headless Chicken Trigger cancelled the game!\n H.C.T. dedected possible softlock after crash in one of the players!\n\nThe game had to be cancelled in response to a client request."
+            },
+            "returncoin": "Returning to customization in"
+          },
+          "nolobbies": {
+            "reason": "Creating lobbies is temporarily disabled.\nReason: \"%s\"",
+            "reasonless": "Creating lobbies is temporarily disabled."
+          },
+          "authfail": {
+            "reason": "Authentication failed. Please reload the page. \nServer message: \"%s\"\n\nIf this is a mistake, please report it as a bug!",
+            "reasonless": "Authentication failed. Please reload the page.\n\nIf it keeps happening, please report it as a bug!"
+          },
           "idle": {
             "text": "Hello, are you still there?\nDue to your inactivity, you have been disconnected from the server!",
             "button": "Reconnect"
@@ -4201,6 +4218,10 @@
           "authfail": {
             "reason": "Autoryzacja niedudana! Spróbuj odświeżyć stronę.\nWiadomość serwera: \"%s\"\n\nJeśli to jest błąd zgłoś to!",
             "reasonless": "Autoryzacja niedudana! Spróbuj odświeżyć stronę.\n\nJeśli to się powtarza, zgłoś to jako błąd!"
+          },
+          "idle": {
+            "text": "Jesteś tam jeszcze?\nPrzez twoją nieaktywność zostałeś rozłączony z serwera!",
+            "button": "Połącz Ponownie"
           }
         },
         "randomhintvalueleftsomehwereinthiscode__ui_something_something_clickanywhere": {

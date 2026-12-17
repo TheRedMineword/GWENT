@@ -1691,6 +1691,10 @@ ui_error_strings: {
   authfail: {
     reason: "Autoryzacja niedudana! Spróbuj odświeżyć stronę.\nWiadomość serwera: \"%s\"\n\nJeśli to jest błąd zgłoś to!",
     reasonless: "Autoryzacja niedudana! Spróbuj odświeżyć stronę.\n\nJeśli to się powtarza, zgłoś to jako błąd!"
+  },
+  idle: {
+    text: "Jesteś tam jeszcze?\nPrzez twoją nieaktywność zostałeś rozłączony z serwera!",
+    button: "Połącz Ponownie"
   }
 },
 randomhintvalueleftsomehwereinthiscode__ui_something_something_clickanywhere: {
