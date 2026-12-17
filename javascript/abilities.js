@@ -3290,7 +3290,7 @@ const FogAudio = {
     wobble.gain.value = 0;
     osc.connect(wobble).connect(lp.frequency);
     osc.start();
-    this.chain = { input, dry, wet, out, lp, wobble };
+    this.chain = { input, dry, wet, out, lp, wobble, limiter };
     return this.chain;
   },
 
@@ -3326,6 +3326,9 @@ const FogAudio = {
       to(k.out.gain, active ? cf.audio_volume : 1);
       to(k.lp.frequency, active ? cf.audio_muffle_hz : cf.audio_open_hz);
       to(k.wobble.gain, active ? cf.audio_wobble_depth_hz : 0);
+      to(k.limiter.threshold, active ? -14 : 0);
+      to(k.limiter.knee, active ? 6 : 0);
+      to(k.limiter.ratio, active ? 12 : 1);
     } catch (e) {
       console.log("[fog audio] set failed", e);
     }
@@ -3349,17 +3352,25 @@ const FogOfWar = {
   moves: 0,
   veils: [],
   observer: null,
+  unknown: new Set(),
 
   hides(card) {
     return (
       this.active &&
       !!card &&
-      card.holder === player_op &&
-      !card.abilities?.includes("fogofwar")
+      !card.abilities?.includes("fogofwar") &&
+      (card.holder === player_op || this.unknown.has(card))
     );
   },
 
   mark(card) {
+    if (
+      this.active &&
+      card &&
+      card.holder === player_op &&
+      !card.abilities?.includes("fogofwar")
+    )
+      this.unknown.add(card);
     card?.elem?.classList.toggle("fow-unknown", this.hides(card));
   },
 
@@ -3368,6 +3379,7 @@ const FogOfWar = {
     this.moves = 0;
     if (this.active) return;
     this.active = true;
+    board.updateLeader();
     this.injectStyle();
     document.body.classList.add("gw-fow");
     FogAudio.engage();
@@ -3477,6 +3489,7 @@ const FogOfWar = {
     FogAudio.release(true);
     this.observer?.disconnect();
     this.active = false;
+    this.unknown.clear();
     this.card = null;
     this.moves = 0;
     this.veils = [];
@@ -3493,6 +3506,7 @@ const FogOfWar = {
   lift() {
     if (!this.active) return;
     this.active = false;
+    this.unknown.clear();
     FogAudio.release();
     this.boardEffect(false);
     const tint = this.tint;
@@ -3519,6 +3533,7 @@ const FogOfWar = {
     document
       .querySelectorAll(".fow-unknown")
       .forEach((e) => e.classList.remove("fow-unknown"));
+    board.updateLeader();
   },
 
   createVeils() {

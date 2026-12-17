@@ -43,11 +43,49 @@ let globalerrsocketsshowingmessgae = false;
     return fallback;
   }
 
+  const IDLE_LOCK_KEY = "gwent_idle_lock";
+  const IDLE_ACTIVITY_EVENTS = [
+    "mousemove",
+    "mousedown",
+    "pointerdown",
+    "keydown",
+    "touchstart",
+    "wheel",
+  ];
+  function readIdleLock() {
+    try {
+      return global.localStorage.getItem(IDLE_LOCK_KEY) === "1";
+    } catch (e) {
+      return false;
+    }
+  }
+  function writeIdleLock(on) {
+    try {
+      if (on) global.localStorage.setItem(IDLE_LOCK_KEY, "1");
+      else global.localStorage.removeItem(IDLE_LOCK_KEY);
+    } catch (e) {}
+  }
+  function tr(key, fallback) {
+    try {
+      const t = getTranslation(key);
+      if (typeof t === "string" && t && t !== key) return t;
+    } catch (e) {}
+    return fallback;
+  }
+
   class ResilientSocket {
     constructor(url, opts = {}) {
       this.url = url;
       this.opts = Object.assign(
-        { maxOutbox: 1000, retryBaseMs: 400, retryMaxMs: 3000, debug: false },
+        {
+          maxOutbox: 1000,
+          retryBaseMs: 400,
+          retryMaxMs: 3000,
+          debug: false,
+          idleMs: 10 * 60 * 1000,
+          idleEnabled: true,
+          isBusy: null,
+        },
         opts,
       );
 
@@ -88,13 +126,31 @@ let globalerrsocketsshowingmessgae = false;
       this._tokenTried = false;
       this._openFired = false;
 
+      this.idle = false;
+      this._idleClosing = false;
+      this._waking = false;
+      this._idleQueue = [];
+      this._lastActivity = Date.now();
+      this.isBusy = this.opts.isBusy;
+      this._onActivity = () => {
+        this._lastActivity = Date.now();
+      };
+      IDLE_ACTIVITY_EVENTS.forEach((n) =>
+        global.addEventListener(n, this._onActivity, { passive: true }),
+      );
+
       this._watch = setInterval(() => this._tick(), 1000);
       this._onPageHide = (e) => {
         if (!e.persisted) this.close();
       };
       global.addEventListener("pagehide", this._onPageHide);
 
-      this._open();
+      if (readIdleLock()) {
+        this.idle = true;
+        setTimeout(() => this._announceIdle(true), 0);
+      } else {
+        this._open();
+      }
     }
 
     get readyState() {
@@ -115,6 +171,13 @@ let globalerrsocketsshowingmessgae = false;
       }
       if (!obj || typeof obj !== "object" || Array.isArray(obj)) return false;
       if (this.closedByUser || this.failed) return false;
+      if (this.idle) {
+        if (obj.type !== "ping") {
+          if (this._idleQueue.length < 50) this._idleQueue.push(obj);
+          this._showIdleBanner();
+        }
+        return true;
+      }
 
       const msg = Object.assign({}, obj, { _s: ++this.outSeq });
       this.outbox.push({
@@ -133,8 +196,148 @@ let globalerrsocketsshowingmessgae = false;
       clearInterval(this._watch);
       clearTimeout(this._retryTimer);
       global.removeEventListener("pagehide", this._onPageHide);
+      this._removeActivityListeners();
+      this._hideIdleBanner();
       try {
         if (this.ws && this.ws.readyState <= 1) this.ws.close(4000, "bye");
+      } catch (e) {}
+    }
+
+    async idleDisconnect(reason = "inactive") {
+      if (this.idle || this._idleClosing || this.closedByUser || this.failed)
+        return false;
+      this._idleClosing = true;
+      try {
+        if (this.ready && this.ws && this.ws.readyState === 1) {
+          this.sendJson({
+            type: "idle_disconnect",
+            message: "Hi, I'm disconnecting",
+            reason,
+          });
+          await this._tx;
+        }
+      } catch (e) {}
+      this.idle = true;
+      writeIdleLock(true);
+      clearTimeout(this._retryTimer);
+      const ws = this.ws;
+      this.ws = null;
+      this.ready = false;
+      this._connected = false;
+      this.lostAt = 0;
+      this.attempt = 0;
+      try {
+        if (ws && ws.readyState <= 1) ws.close(4005, "idle");
+      } catch (e) {}
+      this._idleClosing = false;
+      this._announceIdle(false);
+      return true;
+    }
+
+    async wake() {
+      if (!this.idle || this._waking) return false;
+      this._waking = true;
+      writeIdleLock(false);
+      this._hideIdleBanner();
+      this.playerId = null;
+      this.token = null;
+      this.isResume = false;
+      this.outSeq = 0;
+      this.inSeq = 0;
+      this.outbox = [];
+      this.lostAt = 0;
+      this.attempt = 0;
+      this.failed = false;
+      this.ready = false;
+      this._connected = false;
+      this._authRetries = 0;
+      this._reauthing = false;
+      this._authFailedHandled = false;
+      this._lastActivity = Date.now();
+      this.idle = false;
+      this._status("waking");
+      await this._refreshToken();
+      this._tokenTried = true;
+      this._waking = false;
+      const queued = this._idleQueue.splice(0);
+      queued.forEach((m) => this.sendJson(m));
+      this._open();
+      return true;
+    }
+
+    _busy() {
+      try {
+        return typeof this.isBusy === "function" ? !!this.isBusy() : false;
+      } catch (e) {
+        return true; // if the check itself breaks, never kick the player
+      }
+    }
+
+    _removeActivityListeners() {
+      IDLE_ACTIVITY_EVENTS.forEach((n) =>
+        global.removeEventListener(n, this._onActivity),
+      );
+    }
+
+    _announceIdle(restored) {
+      this._status("idle", { locked: true, restored });
+      this._showIdleBanner();
+    }
+
+    _showIdleBanner() {
+      try {
+        const doc = global.document;
+        if (!doc || !doc.body) return;
+        let bar = doc.getElementById("gw-idle-banner");
+        if (bar) return;
+        bar = doc.createElement("div");
+        bar.id = "gw-idle-banner";
+        Object.assign(bar.style, {
+          position: "fixed",
+          left: "50%",
+          bottom: "24px",
+          transform: "translateX(-50%)",
+          zIndex: "100000",
+          display: "flex",
+          alignItems: "center",
+          gap: "12px",
+          padding: "10px 16px",
+          background: "rgba(20,20,20,.92)",
+          color: "#eee",
+          border: "1px solid #b8963e",
+          borderRadius: "6px",
+          font: "14px sans-serif",
+          boxShadow: "0 4px 16px rgba(0,0,0,.5)",
+        });
+        const text = doc.createElement("span");
+        text.textContent = tr(
+          "interface_specialevents.idle.text",
+          "Disconnected from the server due to inactivity.",
+        );
+        const btn = doc.createElement("button");
+        btn.textContent = tr(
+          "interface_specialevents.idle.button",
+          "Reconnect",
+        );
+        Object.assign(btn.style, {
+          cursor: "pointer",
+          padding: "4px 12px",
+          background: "#b8963e",
+          color: "#111",
+          border: "0",
+          borderRadius: "4px",
+          font: "inherit",
+        });
+        btn.onclick = () => this.wake();
+        bar.append(text, btn);
+        doc.body.appendChild(bar);
+      } catch (e) {}
+    }
+
+    _hideIdleBanner() {
+      try {
+        const bar = global.document.getElementById("gw-idle-banner");
+        if (bar) bar.remove();
       } catch (e) {}
     }
 
@@ -314,6 +517,7 @@ let globalerrsocketsshowingmessgae = false;
       clearInterval(this._watch);
       clearTimeout(this._retryTimer);
       global.removeEventListener("pagehide", this._onPageHide);
+      this._removeActivityListeners();
       this._status("failed", { reason });
       const ev = { type: "close", code: 4002, reason, fatal: true, cause: why };
       if (typeof this.onerror === "function" && !this._connected)
@@ -549,6 +753,13 @@ let globalerrsocketsshowingmessgae = false;
       const ws = this.ws;
       if (!ws || ws.readyState !== 1) return;
       const now = Date.now();
+      if (this.opts.idleEnabled && this.ready) {
+        if (this._busy() || this.outbox.length > 0) this._lastActivity = now;
+        else if (now - this._lastActivity >= this.opts.idleMs) {
+          this.idleDisconnect("inactive");
+          return;
+        }
+      }
       // server pings every pingMs; silence for 2.5x means the path is dead (server limit is 25s)
       if (now - this.lastSeen > this.pingMs * 2.5) {
         this._log("silent too long, dropping socket");

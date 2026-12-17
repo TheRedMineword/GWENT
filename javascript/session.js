@@ -1861,6 +1861,20 @@ function open_user_menu() {
   );
   document.addEventListener("keydown", onUserMenuKey);
 
+  const replayBtn = document.createElement("button");
+  replayBtn.type = "button";
+  replayBtn.className = "us-btn";
+  const label = getTranslation("ui.replay.last_session_replay");
+  replayBtn.textContent =
+    label && label !== "ui.replay.last_session_replay"
+      ? label
+      : "Last session replay";
+  replayBtn.onclick = () => {
+    close_user_menu();
+    window.GwentReplay?.open();
+  };
+
+  tri.append(replayBtn);
   content.append(tri, buttons);
   box.append(header, content);
   overlay.append(box);

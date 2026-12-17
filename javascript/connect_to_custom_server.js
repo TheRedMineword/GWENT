@@ -3,6 +3,7 @@ let IsNowCustom = false;
 // CONFIG
 // ===============================
 const IGNORE_PATTERNS = [
+  "replayBtn",
   "globalerrsocketsshowingmessgae",
   "seenmapstrn",
   "moonWatcherId",
@@ -215,6 +216,17 @@ const IGNORE_PATTERNS = [
   "lastCreateTicket",
   "claimSentAt",
   "createdForTicket",
+
+  "GwentReplay",
+  "set_new_image",
+  "tocar",
+  "connect_to_custom_server",
+  "Card.prototype.animate",
+  "Player.prototype.activateLeader",
+  "Game.prototype.startGame",
+  "Game.prototype.endGame",
+  "Game.prototype.surrenderEnd",
+  "Game.prototype.returnToCustomization",
 ];
 const LOG_PREFIX = "[CUSTOM_SERVER]";
 let loaderOverlay = null;

@@ -58,6 +58,15 @@
     "deckbank_slider_left": true,
     "deckbank_slider_right": false,
     "deckbank_disable_sliders": true,
+    "replay_ost": {
+      "abc": "X:1\nT:midi2abc\nQ:1/4=62\nL:1/16\nM:4/4\nK:C clef=F4\nV:1\n%%MIDI program 25\n[G,,,G,,]2G,,,G,,,[G,,,G,,G,]2[D-G,,][DG,,][G,,D]2[G,,C][G,,D][G,,^A,]2[G,,^G,][G,,^A,]|[G,,G,]2[D-G,,][DG,,][G,,D]2[G,,C][G,,D][G,,-^D][G,,F][D-G,,,G,,][DG,,][G,,,G,,G,]2[D-G,,][DG,,]|[G,,D]2[G,,C][G,,D][G,,^A,]2[G,,^G,][G,,^A,][G,,G,]2[D-G,,][DG,,][G,,D]2[G,,C][G,,D]|[G,,,-G,,-^D][G,,,G,,F][D-G,,][DG,,][G,,,G,,D]2[G,,^D][G,,D][G,,-^D][G,,D][G,,C][G,,D][G,,-^A,][G,,^G,][G,-G,,][G,G,,]|\n[G,,D]2[G,,^D][G,,D][G,,-^D][G,,D][G,,F][G,,^D][G,,-D][G,,C][D-G,,,G,,][DG,,][G,,,G,,D]2[G,,^D][G,,D]|[G,,-^D][G,,D][G,,C][G,,D][G,,-^A,][G,,^G,][G,-G,,][G,G,,][G,,D]2[G,,^D][G,,D][G,,-^D][G,,D][G,,F][G,,^D]|[G,,,-G,,-D][G,,,G,,C][D-G,,][DG,,][G,,,G,,D,G,]2[G,-D-G,,][G,DG,,][G,,G,D]2[G,,G,C][G,,D][G,,G,^A,]2[G,,G,^G,][G,,^A,]|[G,,D,G,]2[G,-D-G,,][G,DG,,][G,,G,D]2[G,,G,C][G,,D][G,,-G,^D][G,,F][G,-D-G,,,G,,][G,DG,,][G,,,G,,D,G,]2[G,-D-G,,][G,DG,,]|\n[G,,G,D]2[G,,G,C][G,,D][G,,G,^A,]2[G,,G,^G,][G,,^A,][G,,D,G,]2[G,-D-G,,][G,DG,,][G,,G,D]2[G,,G,C][G,,D]|[G,,,-G,,-G,^D][G,,,G,,F][G,-D-G,,][G,DG,,][G,,,G,,G,D]2[G,,G,^D][G,,D][G,,-G,^D][G,,D][G,,G,C][G,,D][G,,-G,^A,][G,,^G,][D,-G,-G,,][D,G,G,,]|[G,,G,D]2[G,,G,^D][G,,D][G,,-G,^D][G,,D][G,,G,F][G,,^D][G,,-G,D][G,,C][G,-D-G,,,G,,][G,DG,,][G,,,G,,G,D]2[G,,G,^D][G,,D]|[G,,-G,^D][G,,D][G,,G,C][G,,D][G,,-G,^A,][G,,^G,][D,-G,-G,,][D,G,G,,][G,,G,D]2[G,,G,^D][G,,D][G,,-G,^D][G,,D][G,,G,F][G,,^D]|\n[G,,,-G,,-G,D][G,,,G,,C][G,-D-G,,][G,DG,,][F,,G,,D,G,]2[G,-D-G,,][G,DG,,][G,,G,D]2[G,,G,C][G,,G,D][G,,G,^A,]2[G,,G,^G,][G,,G,^A,]|[G,,D,G,]2[G,-D-G,,][G,DG,,][G,,G,D]2[G,,G,C][G,,G,D][G,,-G,^D][G,,G,F][G,-D-G,,][G,DG,,][C,,G,,D,G,]2[G,-D-G,,][G,DG,,]|[G,,G,D]2[G,,G,C][G,,G,D][G,,G,^A,]2[G,,G,^G,][G,,G,^A,][G,,D,G,]2[G,-D-G,,][G,DG,,][G,,G,D]2[G,,G,C][G,,G,D]|[G,,-G,^D][G,,G,F][G,-D-G,,][G,DG,,][^A,,,G,,G,D]2[G,,G,^D][G,,G,D][G,,-G,^D][G,,G,D][G,,G,C][G,,G,D][G,,-G,^A,][G,,G,^G,][D,-G,-G,,][D,G,G,,]|\n[A,,,G,,G,D]2[G,,G,^D][G,,G,D][G,,-G,^D][G,,G,D][G,,G,F][G,,G,^D][^G,,,-G,,-G,D][^G,,,G,,G,C][G,-D-G,,][G,DG,,][G,,,G,,G,D]2[G,,G,^D][G,,G,D]|[G,,-G,^D][G,,G,D][G,,G,C][G,,G,D][G,,-G,^A,][G,,G,^G,][D,-G,-G,,][D,G,G,,][G,,G,D]2[G,,G,^D][G,,G,D][G,,-G,^D][G,,G,D][G,,G,F][G,,G,^D]|[G,,,-G,,-G,D][G,,,G,,G,C][G,-D-G,,][G,DG,,][G,,,G,,G^Adg]2[d'-d-g-^a-G,,,G,,][d'-d-g-^a-G,,,G,,][d'-d-g-^a-G,,,G,,][d'dg^aG,,,G,,][G,,,-G,,-cg^ac'][G,,,G,,dg^ad'][^A-d-g-^a-G,,,G,,][^Adg^aG,,,G,,][G,,,-G,,-^Gcf^g][G,,,G,,^Adg^a]|[G,,,G,,G^Adg]2[d-g-^a-d'-G,,,G,,][d-g-^a-d'-G,,,G,,][d-g-^a-d'-G,,,G,,][dg^ad'G,,,G,,][G,,,-G,,-cg^ac'][G,,,G,,dg^ad'][G,,,-G,,-^dgc'^d'][G,,,G,,f^gc'f'][G,,,G,,dg^ad']2[G,,,G,,G^Adg]2[d-g-^a-d'-G,,,G,,][d-g-^a-d'-G,,,G,,]|\n[d-g-^a-d'-G,,,G,,][dg^ad'G,,,G,,][G,,,-G,,-cg^ac'][G,,,G,,dg^ad'][^A-d-g-^a-G,,,G,,][^Adg^aG,,,G,,][G,,,-G,,-^Gcf^g][G,,,G,,^Adg^a][G,,,G,,G^Adg]2[d-g-^a-d'-G,,,G,,][d-g-^a-d'-G,,,G,,][d-g-^a-d'-G,,,G,,][dg^ad'G,,,G,,][G,,,-G,,-cg^ac'][G,,,G,,dg^ad']|[G,,,G,,^dgc'^d'][G,,,G,,f^gc'f'][G,,,G,,dg^ad']2[G,,,G,,dg^ad']2[G,,,G,,^dg^a^d'][G,,,G,,dg^ad'][G,,,G,,^dg^a^d'][G,,,G,,dg^ad'][G,,,G,,cg^ac'][G,,,G,,dg^ad'][G,,,G,,^Adg^a][G,,,G,,^Gcf^g][G,,,G,,G^Adg]2|[G,,,G,,dg^ad']2[G,,,G,,^dg^a^d'][G,,,G,,dg^ad'][G,,,G,,^dg^a^d'][G,,,G,,dg^ad'][G,,,G,,dg^ad']2[G,,,G,,^dg^a^d'][G,,,G,,dg^ad'][G,,,G,,^dg^a^d'][d-g-^a-d'-G,,,G,,][d-g-^a-d'-D,,,-G,,,-D,,-]4|[d-g-^a-d'-D,,,-G,,,-D,,-]16[dg^ad'D,,,G,,,D,,]4|\nz4\nL:1/16\nM:4/4\nK:C clef=G2\nV:2\n%%MIDI program 40\nz4[G,G,]2[DD]2[DD]2[CC][DD][^A,^A,]2[^G,^G,][^A,^A,]|[G,G,]2[DD]2[DD]2[CC][DD][^D^D][FF][DD]2[G,G,]2[DD]2|[DD]2[CC][DD][^A,^A,]2[^G,^G,][^A,^A,][G,G,]2[DD]2[DD]2[CC][DD]|[^D^D][FF][DD]2[DD]2[^D^D][DD][^D^D][DD][CC][DD][^A,^A,][^G,^G,][G,G,]2|\n[DD]2[^D^D][DD][^D^D][DD][FF][^D^D][DD][CC][DD]2[DD]2[^D^D][DD]|[^D^D][DD][CC][DD][^A,^A,][^G,^G,][G,G,]2[DD]2[^D^D][DD][^D^D][DD][FF][^D^D]|[DD][CC][DD]2[D,G,D,G,]2[G,DG,D]2[G,DG,D]2[G,CG,C][DD][G,^A,G,^A,]2[G,^G,G,^G,][^A,^A,]|[D,G,D,G,]2[G,DG,D]2[G,DG,D]2[G,CG,C][DD][G,^DG,^D][FF][G,DG,D]2[D,G,D,G,]2[G,DG,D]2|\n[G,DG,D]2[G,CG,C][DD][G,^A,G,^A,]2[G,^G,G,^G,][^A,^A,][D,G,D,G,]2[G,DG,D]2[G,DG,D]2[G,CG,C][DD]|[G,^DG,^D][FF][G,DG,D]2[G,DG,D]2[G,^DG,^D][DD][G,^DG,^D][DD][G,CG,C][DD][G,^A,G,^A,][^G,^G,][D,G,D,G,]2|[G,DG,D]2[G,^DG,^D][DD][G,^DG,^D][DD][G,FG,F][^D^D][G,DG,D][CC][G,DG,D]2[G,DG,D]2[G,^DG,^D][DD]|[G,^DG,^D][DD][G,CG,C][DD][G,^A,G,^A,][^G,^G,][D,G,D,G,]2[G,DG,D]2[G,^DG,^D][DD][G,^DG,^D][DD][G,FG,F][^D^D]|\n[G,DG,D][CC][G,DG,D]2[D,G,D,G,]2[G,DG,D]2[G,DG,D]2[G,CG,C][G,DG,D][G,^A,G,^A,]2[G,^G,G,^G,][G,^A,G,^A,]|[D,G,D,G,]2[G,DG,D]2[G,DG,D]2[G,CG,C][G,DG,D][G,^DG,^D][G,FG,F][G,DG,D]2[D,G,D,G,]2[G,DG,D]2|[G,DG,D]2[G,CG,C][G,DG,D][G,^A,G,^A,]2[G,^G,G,^G,][G,^A,G,^A,][D,G,D,G,]2[G,DG,D]2[G,DG,D]2[G,CG,C][G,DG,D]|[G,^DG,^D][G,FG,F][G,DG,D]2[G,DG,D]2[G,^DG,^D][G,DG,D][G,^DG,^D][G,DG,D][G,CG,C][G,DG,D][G,^A,G,^A,][G,^G,G,^G,][D,G,D,G,]2|\n[G,DG,D]2[G,^DG,^D][G,DG,D][G,^DG,^D][G,DG,D][G,FG,F][G,^DG,^D][G,DG,D][G,CG,C][G,DG,D]2[G,DG,D]2[G,^DG,^D][G,DG,D]|[G,^DG,^D][G,DG,D][G,CG,C][G,DG,D][G,^A,G,^A,][G,^G,G,^G,][D,G,D,G,]2[G,DG,D]2[G,^DG,^D][G,DG,D][G,^DG,^D][G,DG,D][G,FG,F][G,^DG,^D]|[G,DG,D][G,CG,C][G,DG,D]2[G^AdgG^Adg]2[dg^ad'd'dg^a]4[cg^ac'cg^ac'][dg^ad'dg^ad'][^Adg^a^Adg^a]2[^Gcf^g^Gcf^g][^Adg^a^Adg^a]|[G^AdgG^Adg]2[dg^ad'dg^ad']4[cg^ac'cg^ac'][dg^ad'dg^ad'][^dgc'^d'^dgc'^d'][f^gc'f'f^gc'f'][dg^ad'dg^ad']2[G^AdgG^Adg]2[d-g-^a-d'-d-g-^a-d'-]2|\n[dg^ad'dg^ad']2[cg^ac'cg^ac'][dg^ad'dg^ad'][^Adg^a^Adg^a]2[^Gcf^g^Gcf^g][^Adg^a^Adg^a][G^AdgG^Adg]2[dg^ad'dg^ad']4[cg^ac'cg^ac'][dg^ad'dg^ad']|[^dgc'^d'^dgc'^d'][f^gc'f'f^gc'f'][dg^ad'dg^ad']2[dg^ad'dg^ad']2[^dg^a^d'^dg^a^d'][dg^ad'dg^ad'][^dg^a^d'^dg^a^d'][dg^ad'dg^ad'][cg^ac'cg^ac'][dg^ad'dg^ad'][^Adg^a^Adg^a][^Gcf^g^Gcf^g][G^AdgG^Adg]2|[dg^ad'dg^ad']2[^dg^a^d'^dg^a^d'][dg^ad'dg^ad'][^dg^a^d'^dg^a^d'][dg^ad'dg^ad'][dg^ad'dg^ad']2[^dg^a^d'^dg^a^d'][dg^ad'dg^ad'][^dg^a^d'^dg^a^d'][d-g-^a-d'-d-g-^a-d'-]4[d-g-^a-d'-d-g-^a-d'-]|[d-g-^a-d'-d-g-^a-d'-]16[dg^ad'dg^ad']4|\nz4\n",
+      "consolelog": "\"The Witcher 3 - Ladies of the Woods\" from \"https://onlinesequencer.net/2553298\" (converted to .abc format)",
+      "volume": 0.19,
+      "instruments": [
+        "guitar",
+        "violin"
+      ]
+    },
     "fullscreenConfig": {
       "localhost": false,
       "else": true
@@ -1976,6 +1985,59 @@
           "fogofwar": "Fog of War"
         },
         "ui": {
+          "replay": {
+            "back": "Back",
+            "play": "Play",
+            "pause": "Pause",
+            "next": "Next",
+            "lite": "Save lite copy",
+            "ophand": "Opponent hand",
+            "weather": "Weather",
+            "hand": "Hand",
+            "bucket": "Bucket",
+            "score": "score",
+            "lives": "lives",
+            "deck": "deck",
+            "grave": "grave",
+            "passed": "passed",
+            "unknown": "Unknown",
+            "victory": "Victory",
+            "defeat": "Defeat",
+            "draw": "Draw",
+            "unfinished": "Unfinished",
+            "won_by_surrender": "Won by surrender",
+            "lost_by_surrender": "Lost by surrender",
+            "opponent_disconnected": "Opponent disconnected",
+            "power": "Power",
+            "base": "base",
+            "row": "Row",
+            "abilities": "Abilities",
+            "official": "Official config",
+            "custom": "Custom server config",
+            "dev": "Dev environment",
+            "last_session_replay": "Last Games Replays",
+            "save_lite": "Save light",
+            "save_full": "Save heavy",
+            "export_json": "Export {JSON}",
+            "close": "Close",
+            "lite_desc": "Light: small file, the replay needs internet.",
+            "full_desc": "Heavy: offline file with everything inside.",
+            "developer": "#DEBUG: Developer settings",
+            "preparing": "Preparing…",
+            "packing": "Packing files",
+            "building": "Building HTML…",
+            "saved": "Saved.",
+            "not_embedded": "Files left as links:",
+            "failed": "Export failed. Try again, or save light.",
+            "none": "No replay saved yet. Finish a match first.",
+            "last_saved": "Last saved replay",
+            "download": "Download",
+            "delete": "Delete",
+            "confirm_delete": "Confirm delete",
+            "deleted": "Deleted.",
+            "delete_failed": "Delete failed. Try again.",
+            "json_desc": "Raw replay data for debugging."
+          },
           "duel": {
             "title": "Discord Duel",
             "hint": "If not everyone is in the lobby when the timer ends, nobody wins (stalemate).",
@@ -2634,22 +2696,9 @@
           }
         },
         "interface_specialevents": {
-          "match": {
-            "topic": "STEALMATE",
-            "reasons": {
-              "fall": "Server Message: \"%s\", Match Cancelled",
-              "server_update": "Match Cancelled; Game was updated and clients are about to restart",
-              "softlock": "Headless Chicken Trigger cancelled the game!\n H.C.T. dedected possible softlock after crash in one of the players!\n\nThe game had to be cancelled in response to a client request."
-            },
-            "returncoin": "Returning to customization in"
-          },
-          "nolobbies": {
-            "reason": "Creating lobbies is temporarily disabled.\nReason: \"%s\"",
-            "reasonless": "Creating lobbies is temporarily disabled."
-          },
-          "authfail": {
-            "reason": "Authentication failed. Please reload the page. \nServer message: \"%s\"\n\nIf this is a mistake, please report it as a bug!",
-            "reasonless": "Authentication failed. Please reload the page.\n\nIf it keeps happening, please report it as a bug!"
+          "idle": {
+            "text": "Hello, are you still there?\nDue to your inactivity, you have been disconnected from the server!",
+            "button": "Reconnect"
           }
         },
         "randomhintvalueleftsomehwereinthiscode__ui_something_something_clickanywhere": {
@@ -3358,6 +3407,59 @@
           "fogofwar": "Mgła Wojny"
         },
         "ui": {
+          "replay": {
+            "back": "Wstecz",
+            "play": "Odtwórcz",
+            "pause": "Pauza",
+            "next": "Dalej",
+            "lite": "Zapisz wersję lite",
+            "ophand": "Ręka przeciwnika",
+            "weather": "Pogoda",
+            "hand": "Ręka",
+            "bucket": "Wiadro",
+            "score": "wynik",
+            "lives": "życia",
+            "deck": "talia",
+            "grave": "cmentarz",
+            "passed": "spasował",
+            "unknown": "Cicho-Ciemna Karta",
+            "victory": "Zwycięstwo",
+            "defeat": "Przegrana",
+            "draw": "Pat",
+            "unfinished": "Nieukończona",
+            "won_by_surrender": "Zwycięstwo przez poddanie się",
+            "lost_by_surrender": "Przegrana przez poddanie się",
+            "opponent_disconnected": "Przeciwnik rozłączył się",
+            "power": "Siła",
+            "base": "bazowa",
+            "row": "Rząd",
+            "abilities": "Zdolności",
+            "official": "Oficjalna konfiguracja",
+            "custom": "Niestandardowa Konfiguracja",
+            "dev": "Środowisko Deweloperów",
+            "last_session_replay": "Powtórki Ostatnich Gier",
+            "save_lite": "Zapisz Lekki",
+            "save_full": "Zapisz Ciężki",
+            "export_json": "Eksport {JSON}",
+            "close": "Zamknij",
+            "lite_desc": "Lekki plik, wymaga dostępu do internetu.",
+            "full_desc": "Ciężki plik, jest offline.",
+            "developer": "#::Eksport zasobów deweloperskich::#",
+            "preparing": "Przygotowania…",
+            "packing": "Pakowanie plików",
+            "building": "Budowanie HTML'a…",
+            "saved": "Zapisano!",
+            "not_embedded": "Pliki zapisane jako linki:",
+            "failed": "Eksport zakończony porażką: Spróbuj ponownie lub użyj lite!",
+            "none": "Zaraza, nic tu nie ma... Może kilka rundek Gwinta?",
+            "last_saved": "Ostania powtórka",
+            "download": "Pobierz",
+            "delete": "Usuń",
+            "confirm_delete": "Potwierdź usuwanie!",
+            "deleted": "Usunięto.",
+            "delete_failed": "Zaraza, nie udało sie usunąć!",
+            "json_desc": "Surowe dane dla deweloperów!"
+          },
           "duel": {
             "title": "Pojedynek z Discorda",
             "hint": "Jeśli po upływie czasu nie wszyscy będą w lobby, nikt nie wygrywa (pat).",
@@ -9192,9 +9294,9 @@
         "description": ""
       }
     },
-    "audio_yt_vid_soundtrack": "UI3EdZNHB78",
+    "audio_yt_vid_soundtrack": "2Isa4ugEbZI",
     "audio_yt_vid_soundtrack_volume": 90,
-    "tavern_yt_vid": "yu197hlNWK0",
+    "tavern_yt_vid": "8o-JI8VRyKo",
     "tavern_yt_volume": 90
   },
   "texture_pack_url": null

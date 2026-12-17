@@ -461,7 +461,18 @@ socket.onerror = (err) => {
   }
 };
 
+socket.isBusy = () =>
+  !!(
+    (typeof joinedSessionId !== "undefined" && joinedSessionId) ||
+    (typeof createdSessionId !== "undefined" && createdSessionId) ||
+    (typeof ThisSessionId !== "undefined" && ThisSessionId) ||
+    (typeof isconnectedtosession !== "undefined" && isconnectedtosession) ||
+    (typeof twoPlayersConnected !== "undefined" && twoPlayersConnected) ||
+    (typeof amReady !== "undefined" && amReady)
+  );
+
 socket.onclose = (event) => {
+  if (socket.idle) return; // intentional idle disconnect, not a failure -> no brick screen
   if (event.fatal || !socket._connected) {
     if (!globalerrsocketsshowingmessgae ?? false) {
       warn_screen("Failed to start multiplayer, please refresh page!!!");
@@ -471,6 +482,7 @@ socket.onclose = (event) => {
 };
 
 socket.onstatus = (s) => {
+  //  if (s === "idle") showTooltip("Disconnected due to inactivity");
   if (s === "lost") showTooltip(getTranslation("ui_error_strings.xx.x.a"));
   if (s === "resumed") showTooltip(getTranslation("ui_error_strings.xx.x.b"));
 };
@@ -1175,6 +1187,7 @@ socket.onmessage = async (event) => {
       }
       console.log("---------------------");
       console.log("Opponent left the game");
+      window.GwentReplay?.end("opponent disconnected");
       gameInProgress = false;
       setPatchnotesVisible(!gameInProgress);
       player_ssettings_allow(true, true, false);
@@ -2008,7 +2021,10 @@ class Player {
       this.winning = Boolean(isWinning);
       document
         .getElementById(`score-total-${this.tag}`)
-        .classList.toggle("score-leader", this.winning);
+        .classList.toggle(
+          "score-leader",
+          this.winning && !(typeof FogOfWar !== "undefined" && FogOfWar.active),
+        );
     } catch (e) {
       handlePlayerError(e, "Player.setWinning");
     }
