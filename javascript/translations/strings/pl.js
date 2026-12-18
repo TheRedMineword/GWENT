@@ -1699,6 +1699,15 @@ ui_error_strings: {
       a: "Utracono połączenie, trwa ponowne łączenie...",
       b: "Odzyskano Sygnał!"
     }
+  },
+  "opsync": {
+    title: "Wykryto Desynchronizację Gry",
+    text: "Twoja gra uległa awarii, a Twoja gra i gra przeciwnika pokazują teraz zupełnie różne rzeczy (np. inną rundę albo oboje myślicie, że to Wasza tura). Mecz może być zablokowany dla was obu.",
+    ask: "Czy chcesz wywołać softlock? Mecz zostanie anulowany dla obu graczy.",
+    btn_softlock: "Wywołaj Softlock",
+    btn_keep: "Gram Dalej",
+    wait: "%s s",
+    diff: "Różnice: %s"
   }
 },
 "interface_specialevents": {

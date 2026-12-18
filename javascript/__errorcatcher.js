@@ -69,6 +69,15 @@ let error_strings = {
   btn_send: "Send Report",
   btn_reload: "Reload",
   btn_close: "Close",
+  opsync: {
+    title: "Game Desync Detected",
+    text: "Your game crashed, and your game and your opponent's game now show very different things (for example a different round, or both of you think it is your own turn). The match may be stuck for both of you.",
+    ask: "Do you want to call a soft lock? The match will be cancelled for both players.",
+    btn_softlock: "Call Soft Lock",
+    btn_keep: "Keep Playing",
+    wait: "%s s",
+    diff: "Differences: %s",
+  },
   sending_title: "Sending Report",
   steps: {
     screenshot: "Taking Screenshot",
@@ -249,10 +258,18 @@ const ERRORS_KEY = "game_errors";
       const now = Date.now();
       this.lastActivity = now;
       if (kind === "in") {
-        if (type !== "op_error" && type !== "update_stalemate_restart")
+        if (
+          type !== "op_error" &&
+          type !== "op_error_state" &&
+          type !== "update_stalemate_restart"
+        )
           this.lastInbound = now;
       } else if (kind === "out") {
-        if (type !== "op_error" && type !== "headlesschicken__softlock")
+        if (
+          type !== "op_error" &&
+          type !== "op_error_state" &&
+          type !== "headlesschicken__softlock"
+        )
           this.lastOutGame = now;
       }
     },
@@ -864,7 +881,17 @@ textarea.__ec_in{resize:vertical;min-height:90px}
 #__ec_steps li.done::before{content:"✔";color:#3d7a2e}
 #__ec_steps li.fail::before{content:"✖";color:#a33}
 #__ec_stream{margin-top:8px;font-size:13px;max-height:110px;overflow:auto}
-@keyframes __ec_spin{to{transform:rotate(360deg)}}`;
+@keyframes __ec_spin{to{transform:rotate(360deg)}}
+#__ec_ask{position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.7);
+  display:flex;align-items:center;justify-content:center;font-family:Georgia,serif}
+#__ec_askbox{width:min(92vw,460px);background:linear-gradient(#ece3cc,#dccfb0);
+  border:2px solid #a33;border-radius:10px;overflow:hidden;color:#3b2a10;outline:none;
+  box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#__ec_asktitle{background:linear-gradient(#a33,#822);color:#f3e8cd;text-align:center;
+  font-weight:bold;font-size:20px;padding:14px}
+#__ec_askbody{padding:18px 22px;font-size:15px;line-height:1.4}
+#__ec_askbtns{display:flex;gap:10px;padding:0 22px 20px}
+#__ec_askbtns .__ec_btn{flex:1}`;
     document.head.appendChild(s);
   }
 
@@ -925,12 +952,7 @@ textarea.__ec_in{resize:vertical;min-height:90px}
     $("__ec_send").onclick = () => showContactForm(error);
 
     try {
-      comp_and_send(
-        socket,
-        JSON.stringify({
-          type: "op_error",
-        }),
-      );
+      OpSync.announce();
     } catch (e) {}
   }
 
@@ -960,6 +982,319 @@ textarea.__ec_in{resize:vertical;min-height:90px}
     el.appendChild(d);
     el.scrollTop = el.scrollHeight;
   };
+
+  // ---------------------------------------------------------------------------
+  // OPPONENT SYNC
+  // A crashed client sends op_error with { eid, state }. The opponent compares
+  // that state with its own game and answers op_error_state { eid, state,
+  // diverged }. Only when BOTH sides see a really different game is the
+  // crashed player asked (always asked, with an activation delay) whether to
+  // call a soft lock. Nothing here ever fires a soft lock by itself.
+  // ---------------------------------------------------------------------------
+  const OpSync = {
+    cfg: {
+      activationMs: 7000, // buttons are dead for this long
+      checks: 3, // desync must be confirmed by this many checks in a row (both sides)
+      recheckMs: 2500, // pause between two checks
+      guardMs: 600, // and a click right after they wake up is still ignored
+      cooldownMs: 60000, // after an answer, do not ask again for this long
+      pendingMs: 10000, // how long ONE check waits for the opponent's answer
+      softDiffs: 2, // soft difference groups needed to count as diverged (hand size is ignored: it is synced on play)
+    },
+    pending: null, // { eid, at, n } the crash we announced, n = current check (0-based)
+    recheckTimer: null,
+    askedAt: 0,
+    dlg: null, // { close() }
+
+    _num(f) {
+      try {
+        const v = f();
+        return Number.isFinite(v)
+          ? Math.max(-1, Math.min(999, Math.trunc(v)))
+          : -1;
+      } catch (_) {
+        return -1;
+      }
+    },
+
+    // everything below is a plain number / "me" | "op" | "?"; -1 = unreadable
+    snapshot() {
+      const n = (f) => OpSync._num(f);
+      return {
+        round: n(() => game.roundCount),
+        rounds: n(() => game.roundHistoryResults.length),
+        turn: SoftLock.whoseTurn(),
+        myPassed: n(() => (player_me.passed ? 1 : 0)),
+        opPassed: n(() => (player_op.passed ? 1 : 0)),
+        myHand: n(() => player_me.hand.cards.length),
+        opHand: n(() => player_op.hand.cards.length),
+        board: n(() => board.row.reduce((c, r) => c + r.cards.length, 0)),
+        myHealth: n(() => player_me.health),
+        opHealth: n(() => player_op.health),
+        myTotal: n(() => player_me.total),
+        opTotal: n(() => player_op.total),
+      };
+    },
+
+    // a = my snapshot, b = the opponent's (mirrored: its "me" is my "op")
+    compare(a, b) {
+      const hard = [];
+      const soft = [];
+      if (!a || !b) return { diverged: false, hard, soft };
+      const ok = (x) => Number.isInteger(x) && x >= 0;
+      const differ = (x, y) => ok(x) && ok(y) && x !== y;
+
+      if (differ(a.round, b.round)) hard.push("round");
+      if (differ(a.rounds, b.rounds)) hard.push("finishedRounds");
+      // both think it is their own turn / both think it is the other's turn
+      if (
+        ok(a.round) &&
+        ok(b.round) &&
+        a.round > 0 &&
+        b.round > 0 &&
+        a.turn !== "?" &&
+        a.turn === b.turn
+      )
+        hard.push("turn");
+
+      if (differ(a.myPassed, b.opPassed) || differ(a.opPassed, b.myPassed))
+        soft.push("passed");
+      // hand sizes are NOT compared: they can differ for a moment and are
+      // synced by the clients when the card is played
+      if (
+        differ(a.board, b.board) ||
+        differ(a.myTotal, b.opTotal) ||
+        differ(a.opTotal, b.myTotal)
+      )
+        soft.push("board");
+      if (differ(a.myHealth, b.opHealth) || differ(a.opHealth, b.myHealth))
+        soft.push("health");
+
+      return {
+        diverged: hard.length > 0 || soft.length >= this.cfg.softDiffs,
+        hard,
+        soft,
+      };
+    },
+
+    _send(obj) {
+      comp_and_send(socket, JSON.stringify(obj));
+    },
+
+    // called when OUR crash window opens: starts check 1 of `cfg.checks`
+    announce() {
+      clearTimeout(this.recheckTimer);
+      this.pending = { eid: randomEid(), at: Date.now(), n: 0 };
+      this._sendCheck();
+    },
+
+    _sendCheck() {
+      const p = this.pending;
+      if (!p) return;
+      p.at = Date.now();
+      let state = null;
+      try {
+        state = this.snapshot(); // always a fresh snapshot
+      } catch (_) {}
+      this._send(
+        state
+          ? { type: "op_error", eid: p.eid, n: p.n, state }
+          : { type: "op_error" },
+      );
+    },
+
+    // the OPPONENT crashed: tell them whether our game looks different
+    onOpError(data) {
+      if (!data || typeof data.eid !== "string" || !data.state) return; // legacy bare op_error
+      const mine = this.snapshot();
+      const res = this.compare(mine, data.state);
+      try {
+        pushLog("warn", [
+          "[OpSync] opponent crashed, diverged=" + res.diverged,
+          res.hard.join(",") + "|" + res.soft.join(","),
+        ]);
+      } catch (_) {}
+      this._send({
+        type: "op_error_state",
+        eid: data.eid,
+        n: Number.isInteger(data.n) ? data.n : 0,
+        state: mine,
+        diverged: res.diverged,
+      });
+    },
+
+    // WE crashed and the opponent answered one check
+    onOpErrorState(data) {
+      const p = this.pending;
+      if (!p || !data || data.eid !== p.eid || !data.state) return;
+      if ((Number.isInteger(data.n) ? data.n : 0) !== p.n) return; // stale answer
+      if (Date.now() - p.at > this.cfg.pendingMs) return;
+      const res = this.compare(this.snapshot(), data.state);
+      const both = res.diverged && data.diverged === true;
+      try {
+        pushLog("warn", [
+          "[OpSync] check " +
+            (p.n + 1) +
+            "/" +
+            this.cfg.checks +
+            ": my view diverged=" +
+            res.diverged +
+            ", opponent's view diverged=" +
+            (data.diverged === true),
+          res.hard.join(",") + "|" + res.soft.join(","),
+        ]);
+      } catch (_) {}
+      if (!both) {
+        // one clean check is enough to drop the suspicion: it was a short glitch
+        this.pending = null;
+        return;
+      }
+      if (p.n + 1 < this.cfg.checks) {
+        p.n++;
+        clearTimeout(this.recheckTimer);
+        this.recheckTimer = setTimeout(
+          () => this._sendCheck(),
+          this.cfg.recheckMs,
+        );
+        return;
+      }
+      this.pending = null;
+      this.ask(res);
+    },
+
+    cancel() {
+      this.pending = null;
+      clearTimeout(this.recheckTimer);
+      if (this.dlg) this.dlg.close();
+    },
+
+    ask(res) {
+      if (this.dlg || SoftLock.fired) return false;
+      if (this.askedAt && Date.now() - this.askedAt < this.cfg.cooldownMs)
+        return false;
+      whenBodyReady(() => this._dialog(res || { hard: [], soft: [] }));
+      return true;
+    },
+
+    _dialog(res) {
+      if (this.dlg) return;
+      injectStyle();
+      const t = error_strings.opsync;
+      const diff = res.hard.concat(res.soft).join(", ");
+      const overlay = document.createElement("div");
+      overlay.id = "__ec_ask";
+      overlay.innerHTML = `
+        <div id="__ec_askbox" tabindex="-1" role="alertdialog" aria-modal="true">
+          <div id="__ec_asktitle">${esc(t.title)}</div>
+          <div id="__ec_askbody">
+            <div>${esc(t.text)}</div>
+            ${diff ? `<div class="__ec_small">${esc(String(t.diff).replace("%s", diff))}</div>` : ""}
+            <div style="margin-top:12px"><b>${esc(t.ask)}</b></div>
+          </div>
+          <div id="__ec_askbtns">
+            <button class="__ec_btn" id="__ec_ask_keep" disabled></button>
+            <button class="__ec_btn" id="__ec_ask_lock" disabled></button>
+          </div>
+        </div>`;
+      document.body.appendChild(overlay);
+      const keep = $("__ec_ask_keep");
+      const lock = $("__ec_ask_lock");
+      const box = $("__ec_askbox");
+      try {
+        box.focus(); // never a button, so Enter / Space cannot activate one
+      } catch (_) {}
+
+      const startedAt = Date.now();
+      let armedAt = 0; // when the buttons woke up
+      let done = false;
+      let tick = null;
+      const label = (btn, text, left) => {
+        btn.textContent =
+          left > 0
+            ? text + " (" + String(t.wait).replace("%s", left) + ")"
+            : text;
+      };
+      const paint = () => {
+        const left = Math.max(
+          0,
+          Math.ceil((this.cfg.activationMs - (Date.now() - startedAt)) / 1000),
+        );
+        label(keep, t.btn_keep, left);
+        label(lock, t.btn_softlock, left);
+        if (left === 0 && !armedAt) {
+          armedAt = Date.now();
+          keep.disabled = lock.disabled = false;
+          clearInterval(tick);
+        }
+      };
+      paint();
+      tick = setInterval(paint, 250);
+      setTimeout(paint, this.cfg.activationMs + 5); // wake up exactly on time
+      const swallow = (ev) => {
+        if (done) return;
+        if (
+          armedAt &&
+          ["Enter", " ", "Spacebar", "Escape"].indexOf(ev.key) === -1
+        )
+          return;
+        // before the buttons wake up every key is blocked; afterwards only the
+        // ones that could trigger something by accident (never a hidden default)
+        ev.preventDefault();
+        ev.stopPropagation();
+      };
+      document.addEventListener("keydown", swallow, true);
+      document.addEventListener("keyup", swallow, true);
+
+      const close = () => {
+        if (done) return;
+        done = true;
+        clearInterval(tick);
+        document.removeEventListener("keydown", swallow, true);
+        document.removeEventListener("keyup", swallow, true);
+        overlay.remove();
+        this.dlg = null;
+      };
+      this.dlg = { close };
+
+      const click = (fn) => (ev) => {
+        if (done || !armedAt || keep.disabled) return;
+        if (Date.now() - armedAt < this.cfg.guardMs) return; // click that was already on its way
+        if (ev && ev.isTrusted === false && !OpSync._testing) return;
+        this.askedAt = Date.now();
+        close();
+        fn();
+      };
+      keep.onclick = click(() => {
+        try {
+          pushLog("warn", ["[OpSync] player chose to keep playing"]);
+        } catch (_) {}
+      });
+      lock.onclick = click(() => {
+        SoftLock.fired = true; // the automatic detector must not send a second one
+        SoftLock.clearSuspicion();
+        console.error(
+          "[SoftLock] player confirmed soft lock after opponent sync",
+        );
+        try {
+          Promise.resolve(gamesoftlock()).catch((e) =>
+            orig.error("[OpSync] gamesoftlock failed", e),
+          );
+        } catch (e) {
+          orig.error("[OpSync] gamesoftlock failed", e);
+        }
+      });
+    },
+  };
+
+  function randomEid() {
+    const a = "abcdefghjkmnpqrstuvwxyz23456789";
+    let r = "";
+    for (let i = 0; i < 10; i++) r += a[Math.floor(Math.random() * a.length)];
+    return r;
+  }
+
+  ErrorCatcher.opSync = OpSync;
+  window.OpSync = OpSync;
 
   // ---------------------------------------------------------------------------
   // REPORT

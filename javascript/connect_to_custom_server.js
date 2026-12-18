@@ -177,6 +177,8 @@ const IGNORE_PATTERNS = [
   "socket",
 
   // error catcher
+  "OpSync",
+  "ErrorCatcher",
   "IGNORED_ERRORS",
   "error_strings",
   "REPORT_INIT_URL",

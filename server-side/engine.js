@@ -152,13 +152,46 @@ const CLIENT_RELAY_TYPES = new Set([
   "medicDraw", "medicrevivedata", "weatherDraw",
   "addCardHand", "removeCardHand", "containerClosed",
   "SpecialAbility", "bucket_this", "scoiataelStart",
-  "leaveSession", "op_error"
+  "leaveSession", "op_error", "op_error_state"
 ]);
 // types that carry identity; in a duel the identity comes from the server only
 const DUEL_IDENTITY_TYPES = new Set(["MyName", "MyPfp", "YourNamePls"]);
 const RELAY_MAX_BYTES = 256 * 1024;
 const RELAY_MAX_NAME = 32;
 const RELAY_MAX_PFP_ID = 64;
+
+const OPSTATE_INT_FIELDS = [
+  "round", "rounds", "myPassed", "opPassed", "myHand", "opHand",
+  "board", "myHealth", "opHealth", "myTotal", "opTotal",
+];
+const OPERR_MIN_GAP_MS = 3000;
+const OPERR_RECHECK_GAP_MS = 1000; // follow-up checks (n > 0) of the same crash
+
+// crash snapshot sent by a client: only known numeric fields survive, values are clamped
+function sanitizeOpState(st) {
+  if (!st || typeof st !== "object" || Array.isArray(st)) return null;
+  const out = {};
+  for (const k of OPSTATE_INT_FIELDS) {
+    out[k] = Number.isInteger(st[k]) ? Math.max(-1, Math.min(999, st[k])) : -1;
+  }
+  out.turn = st.turn === "me" || st.turn === "op" ? st.turn : "?";
+  return out;
+}
+
+// returns the packet to forward or null. A bare op_error (old clients) stays a bare warning.
+function sanitizeOpError(ws, data) {
+  const now = Date.now();
+  const n = Number.isInteger(data.n) ? Math.max(0, Math.min(9, data.n)) : 0;
+  const key = (data.type === "op_error" ? "_opErrAt" : "_opErrStateAt") + (n > 0 ? "Re" : "");
+  const gap = n > 0 ? OPERR_RECHECK_GAP_MS : OPERR_MIN_GAP_MS;
+  if (ws[key] && now - ws[key] < gap) return null;
+  ws[key] = now;
+  const eid = typeof data.eid === "string" && /^[A-Za-z0-9]{4,16}$/.test(data.eid) ? data.eid : null;
+  const state = sanitizeOpState(data.state);
+  if (!eid || !state) return data.type === "op_error" ? { type: "op_error" } : null;
+  if (data.type === "op_error") return { type: "op_error", eid, n, state };
+  return { type: "op_error_state", eid, n, state, diverged: data.diverged === true };
+}
 
 // returns the (possibly sanitised) packet to forward, or null to drop it
 function sanitizeRelay(ws, data, session) {
@@ -187,6 +220,7 @@ function sanitizeRelay(ws, data, session) {
         data.id.startsWith("discord_icon!"))) return { type: "MyPfp", id: null };
     return { type: "MyPfp", id: data.id };
   }
+  if (data.type === "op_error" || data.type === "op_error_state") return sanitizeOpError(ws, data);
   return data;
 }
 

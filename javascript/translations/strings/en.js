@@ -1586,6 +1586,15 @@ ui_error_strings: {
       a: "Connection lost, reconnecting...",
       b: "Reconnected"
     }
+  },
+  "opsync": {
+    title: "Game Desync Detected",
+    text: "Your game crashed, and your game and your opponent's game now show very different things (for example a different round, or both of you think it is your own turn). The match may be stuck for both of you.",
+    ask: "Do you want to call a soft lock? The match will be cancelled for both players.",
+    btn_softlock: "Call Soft Lock",
+    btn_keep: "Keep Playing",
+    wait: "%s s",
+    diff: "Differences: %s"
   }
 },
 "interface_specialevents": {

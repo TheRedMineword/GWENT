@@ -849,6 +849,9 @@ socket.onmessage = async (event) => {
       }
       break;
     case "update_stalemate_restart":
+      try {
+        window.OpSync?.cancel();
+      } catch (_) {}
       if (gameInProgress) {
         try {
           var msg = getTranslation(
@@ -1090,7 +1093,19 @@ socket.onmessage = async (event) => {
       break;
 
     case "op_error":
-      showopponenterrored();
+      if (!data.n) showopponenterrored(); // re-checks (n > 0) are silent
+      try {
+        window.OpSync?.onOpError(data);
+      } catch (e) {
+        console.error("OpSync.onOpError", e);
+      }
+      break;
+    case "op_error_state":
+      try {
+        window.OpSync?.onOpErrorState(data);
+      } catch (e) {
+        console.error("OpSync.onOpErrorState", e);
+      }
       break;
     // Opponent has joined and the session is ready
     case "YourNamePls":
