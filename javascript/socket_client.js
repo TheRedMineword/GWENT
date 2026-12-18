@@ -179,6 +179,11 @@ let globalerrsocketsshowingmessgae = false;
         return true;
       }
 
+      if (obj.type !== "ping") {
+        try {
+          global.ErrorCatcher?.softLock?.activity("out", obj.type);
+        } catch (e) {}
+      }
       const msg = Object.assign({}, obj, { _s: ++this.outSeq });
       this.outbox.push({
         seq: msg._s,
@@ -606,6 +611,9 @@ let globalerrsocketsshowingmessgae = false;
         delete data._s;
         this._scheduleAck();
       }
+      try {
+        global.ErrorCatcher?.softLock?.activity("in", data.type);
+      } catch (e) {}
       if (typeof this.onmessage === "function") {
         try {
           // may return a promise (gwent.js handler is async); not awaited on purpose

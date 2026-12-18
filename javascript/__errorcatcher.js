@@ -210,73 +210,177 @@ const ERRORS_KEY = "game_errors";
           : message.includes(r.message)),
     );
 
-  // ---- soft lock detection --------------------------------------------------
-  // Soft lock = socket is alive, no error window, but the game stopped moving
-  // (a swallowed error in startTurn/endTurn/..., or in the socket handler).
-  // When detected it calls   gamesoftlock()   (defined elsewhere, once per match).
-  //   1. suspect(): something suspicious was swallowed. Fire if the game then
-  //      stays quiet: my turn + board locked, or no game traffic at all.
-  //   2. passive: my turn, board locked and no traffic for a long time.
-  // "Traffic" = game messages in/out, reported by socket_client.js.
   const SoftLock = {
     cfg: {
       pollMs: 1000,
-      suspectTtlMs: 90000, // how long a suspicion stays armed
-      suspectQuietMs: 30000, // suspected + no traffic this long -> fire
-      suspectLockedMs: 5000, // suspected + my turn locked this long -> fire
-      passiveMs: 25000, // no suspicion needed: my turn locked this long -> fire
-      isBusy: null, // optional () => true while a popup/choice is open (no fire)
+      suspectTtlMs: 90000,
+      suspectQuietMs: 45000,
+      suspectLockedMs: 15000,
+      passiveMs: 60000,
+      severeTtlMs: 180000,
+      severeLockedMs: 5000, // crashed + my turn + UI blocked
+      severeInboundMs: 15000, // crashed + opponent acted + nothing moved
+      startStallMs: 75000, // match started, round 0, UI locked, no traffic (coin toss / mulligan / "start" lost)
+      firstTurnLockedMs: 30000, // very first turn of the match, my UI never opened
+      firstTurnIdleMs: 90000, // very first turn, nobody sent or did anything
+      severeOpTurnMs: 20000, // crashed on my turn, now "opponent's turn", I sent nothing
+      // optional extra () => true while something legit is open (no fire)
+      isBusy() {
+        return !!document.querySelector("#pick-board-tint, .briefing-overlay");
+      },
       inGame: () => typeof gameInProgress !== "undefined" && !!gameInProgress,
     },
     lastActivity: Date.now(),
+    lastInbound: 0,
+    lastOutGame: 0, // last game message WE sent (play / pass / ...)
+    crash: null, // { at, turn: "me"|"op"|"?", canAct } snapshot taken at the crash
+    lastProgress: Date.now(),
+    sig: "",
     suspectedAt: 0,
+    severe: false,
     reason: "",
     lockedSince: 0,
+    startLockedSince: 0,
     fired: false,
     timer: null,
 
-    activity() {
-      this.lastActivity = Date.now();
+    // kind: "in" (game message received), "out" (sent) or nothing
+    activity(kind, type) {
+      const now = Date.now();
+      this.lastActivity = now;
+      if (kind === "in") {
+        if (type !== "op_error" && type !== "update_stalemate_restart")
+          this.lastInbound = now;
+      } else if (kind === "out") {
+        if (type !== "op_error" && type !== "headlesschicken__softlock")
+          this.lastOutGame = now;
+      }
     },
 
-    suspect(reason, err) {
+    // whose turn does THIS client think it is
+    whoseTurn() {
+      try {
+        if (game.currPlayer === player_me) return "me";
+        if (game.currPlayer === player_op) return "op";
+      } catch (_) {}
+      return "?";
+    },
+
+    // can the player actually click something right now? (my turn + UI open)
+    canAct() {
+      try {
+        if (this.whoseTurn() !== "me" || !(game.roundCount > 0)) return false;
+        const main = document.getElementsByTagName("main")[0];
+        return !!main && !main.classList.contains("noclick");
+      } catch (_) {
+        return false;
+      }
+    },
+
+    suspect(reason, err, severe = false) {
       if (this.fired) return;
       this.suspectedAt = Date.now();
+      if (severe && !this.crash)
+        this.crash = {
+          at: this.suspectedAt,
+          turn: this.whoseTurn(),
+          canAct: this.canAct(),
+        };
+      this.severe = this.severe || !!severe;
       this.reason = String(reason || "unknown");
       try {
         pushLog("warn", [
-          "[SoftLock] suspect:",
+          "[SoftLock] suspect" + (severe ? " (SEVERE):" : ":"),
           this.reason,
           err ? safeStr(err).split("\n")[0] : "",
         ]);
       } catch (_) {}
     },
 
-    reset() {
-      this.fired = false;
+    clearSuspicion() {
       this.suspectedAt = 0;
-      this.lockedSince = 0;
-      this.lastActivity = Date.now();
+      this.severe = false;
+      this.crash = null;
+      this.lastInbound = 0;
     },
 
-    // my turn, but the board is locked and nothing is animating
-    myTurnLocked() {
+    reset() {
+      this.fired = false;
+      this.clearSuspicion();
+      this.lockedSince = 0;
+      this.startLockedSince = 0;
+      this.sig = "";
+      this.lastActivity = this.lastProgress = Date.now();
+    },
+
+    progressSig() {
+      const t = (f) => {
+        try {
+          return f();
+        } catch (_) {
+          return "";
+        }
+      };
+      return [
+        t(() => turncount),
+        t(() => game.roundCount),
+        t(() => game.currPlayer && game.currPlayer.tag),
+        t(() => game.roundHistoryResults.length),
+        t(() => (player_me.passed ? 1 : 0)),
+        t(() => (player_op.passed ? 1 : 0)),
+        t(() => player_me.hand.cards.length),
+        t(() => player_op.hand.cards.length),
+        t(() => board.row.reduce((n, r) => n + r.cards.length, 0)),
+      ].join("|");
+    },
+
+    // board locked and nothing animating / open (any turn, any phase)
+    uiBlocked() {
       try {
-        if (typeof game === "undefined" || typeof player_me === "undefined")
-          return false;
-        if (!game || game.currPlayer !== player_me) return false;
+        if (typeof game === "undefined" || !game) return false;
         const main = document.getElementsByTagName("main")[0];
         if (!main || !main.classList.contains("noclick")) return false;
         if (
           typeof ui_display_times !== "undefined" &&
           ui_display_times &&
           (ui_display_times.is_busy ||
+            ui_display_times.is_transitioning ||
             (ui_display_times.queue && ui_display_times.queue.length))
         )
           return false;
         if (typeof this.cfg.isBusy === "function" && this.cfg.isBusy())
           return false;
         return true;
+      } catch (_) {
+        return false;
+      }
+    },
+
+    // my turn, real round running, board locked
+    myTurnLocked() {
+      try {
+        if (typeof player_me === "undefined") return false;
+        if (game.currPlayer !== player_me || !(game.roundCount > 0))
+          return false;
+        return this.uiBlocked();
+      } catch (_) {
+        return false;
+      }
+    },
+
+    // coin toss / mulligan / waiting for "start": no round yet
+    inStartPhase() {
+      try {
+        return game.roundCount === 0;
+      } catch (_) {
+        return false;
+      }
+    },
+
+    // first turn of the first round, nobody has finished a turn yet
+    isFirstTurn() {
+      try {
+        return game.roundCount === 1 && turncount <= 1;
       } catch (_) {
         return false;
       }
@@ -291,13 +395,7 @@ const ERRORS_KEY = "game_errors";
       } catch (_) {}
 
       // not in a match: nothing to watch, and re-arm for the next match
-      if (!inGame) {
-        this.fired = false;
-        this.suspectedAt = 0;
-        this.lockedSince = 0;
-        this.lastActivity = now;
-        return;
-      }
+      if (!inGame) return this.reset();
       if (this.fired) return;
 
       // tab in background or connection being restored: not a soft lock
@@ -305,32 +403,109 @@ const ERRORS_KEY = "game_errors";
         typeof socket !== "undefined" && socket && socket.readyState !== 1;
       if (document.hidden || offline) {
         this.lockedSince = 0;
-        this.lastActivity = now;
+        this.lastActivity = this.lastProgress = now;
         return;
+      }
+
+      // is the game still moving?
+      const sig = this.progressSig();
+      if (sig !== this.sig) {
+        this.sig = sig;
+        this.lastProgress = this.lastActivity = now;
+        this.lockedSince = 0;
+        // it moved on by itself: a mild suspicion was a false alarm. A severe
+        // one (real crash) stays: the turn flip itself may be the symptom.
+        if (!this.severe) this.clearSuspicion();
       }
 
       if (this.myTurnLocked()) this.lockedSince = this.lockedSince || now;
       else this.lockedSince = 0;
 
-      const quiet = now - this.lastActivity;
+      if (this.inStartPhase() && this.uiBlocked())
+        this.startLockedSince = this.startLockedSince || now;
+      else this.startLockedSince = 0;
+
+      const idleFor = now - Math.max(this.lastActivity, this.lastProgress);
       const lockedFor = this.lockedSince ? now - this.lockedSince : 0;
-      const suspected =
-        this.suspectedAt && now - this.suspectedAt < c.suspectTtlMs;
+      const sinceProgress = now - this.lastProgress;
 
+      if (this.suspectedAt) {
+        const ttl = this.severe ? c.severeTtlMs : c.suspectTtlMs;
+        if (now - this.suspectedAt > ttl) this.clearSuspicion();
+      }
+
+      if (this.suspectedAt && this.severe) {
+        const cr = this.crash || { at: this.suspectedAt, turn: "?" };
+        const turn = this.whoseTurn();
+        if (turn === "me" && this.canAct()) {
+          // crash window is up but the player can still play: not stuck
+          this.clearSuspicion();
+        } else {
+          // 1) my turn, UI blocked
+          if (
+            lockedFor >= c.severeLockedMs &&
+            sinceProgress >= c.severeLockedMs
+          )
+            return this.fire("crash, my turn, UI blocked: " + this.reason);
+          // 2) opponent acted after my crash, my game did not move
+          if (
+            this.lastInbound > cr.at &&
+            now - this.lastInbound >= c.severeInboundMs &&
+            sinceProgress >= c.severeInboundMs
+          )
+            return this.fire(
+              "crash, no progress after opponent: " + this.reason,
+            );
+          // 3) crashed on my turn, my client now says "opponent's turn", but the
+          //    opponent never got a play/pass from me -> both wait forever
+          if (
+            cr.turn === "me" &&
+            turn === "op" &&
+            this.lastOutGame < cr.at &&
+            now - cr.at >= c.severeOpTurnMs &&
+            sinceProgress >= c.severeOpTurnMs
+          )
+            return this.fire(
+              "crash on my turn, opponent never got it: " + this.reason,
+            );
+        }
+      }
+
+      if (this.suspectedAt) {
+        if (idleFor >= c.suspectQuietMs && sinceProgress >= c.suspectQuietMs)
+          return this.fire(this.reason);
+        if (lockedFor >= c.suspectLockedMs && idleFor >= c.suspectLockedMs)
+          return this.fire(this.reason);
+      }
+
+      // ---- no error needed: the match simply never got going --------------
+      const startLockedFor = this.startLockedSince
+        ? now - this.startLockedSince
+        : 0;
+      if (startLockedFor >= c.startStallMs && idleFor >= c.startStallMs)
+        return this.fire(
+          "match start stalled (coin toss / mulligan / start never arrived)",
+        );
+
+      const first = this.isFirstTurn();
       if (
-        suspected &&
-        (quiet >= c.suspectQuietMs ||
-          (lockedFor >= c.suspectLockedMs && quiet >= c.suspectLockedMs))
+        first &&
+        this.whoseTurn() === "op" &&
+        idleFor >= c.firstTurnIdleMs &&
+        sinceProgress >= c.firstTurnIdleMs
       )
-        return this.fire(this.reason);
+        return this.fire(
+          "first turn: opponent's turn on my screen, nothing happens",
+        );
 
-      if (lockedFor >= c.passiveMs && quiet >= c.passiveMs)
+      const passive = first ? c.firstTurnLockedMs : c.passiveMs;
+      if (lockedFor >= passive && idleFor >= passive)
         return this.fire("my turn, board locked, no traffic");
     },
 
     fire(reason) {
       this.fired = true;
-      this.suspectedAt = 0;
+      this.clearSuspicion();
       console.error("[SoftLock] game looks soft locked:", reason);
       try {
         if (typeof gamesoftlock === "function") {
@@ -516,6 +691,14 @@ const ERRORS_KEY = "game_errors";
         }, ms),
       );
 
+      try {
+        SoftLock.suspect(
+          error.type + ": " + String(error.message).split("\n")[0],
+          null,
+          error.type === "Fatal",
+        );
+      } catch (_) {}
+
       this.errors.push(error);
       console.error("[Game Error]", error);
 
@@ -631,7 +814,8 @@ const ERRORS_KEY = "game_errors";
   ErrorCatcher.softLock = SoftLock;
   // for code that swallows errors itself (e.g. handlePlayerError):
   //   ErrorCatcher.suspectSoftLock("Player.endTurn", e)
-  ErrorCatcher.suspectSoftLock = (reason, err) => SoftLock.suspect(reason, err);
+  ErrorCatcher.suspectSoftLock = (reason, err, severe) =>
+    SoftLock.suspect(reason, err, severe);
   SoftLock.start();
 
   window.ErrorCatcher = ErrorCatcher;
@@ -1667,6 +1851,10 @@ window.BREnv =
       ),
       lang: get(() => lang_hash ?? lang),
       playerId: get(() => playerId),
+      turn: get(() => ErrorCatcher.softLock.whoseTurn()),
+      roundCount: get(() => game.roundCount),
+      uiBlocked: get(() => ErrorCatcher.softLock.uiBlocked()),
+      canAct: get(() => ErrorCatcher.softLock.canAct()),
       softLock: get(() => ({
         fired: ErrorCatcher.softLock.fired,
         reason: ErrorCatcher.softLock.reason,

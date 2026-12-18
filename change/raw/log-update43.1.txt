@@ -27,6 +27,7 @@ Patch Notes:
 --- Fixed bugs in replays
 --- Updated replays format
 --- Fixed afk bug
+--- Tried fixing softlock detector
 ```
 <fat3>
 # 17 December, 2026 - Replays!

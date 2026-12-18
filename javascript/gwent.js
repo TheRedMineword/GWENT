@@ -1835,6 +1835,14 @@ function describeError(e) {
 function handlePlayerError(e, label) {
   if (isIgnorableError(e)) {
     console.debug(`[Player] ignored false positive in ${label}:`, e);
+    if (
+      /Player\.(startTurn|endTurn|endRound|passRound|playCard|setPassed)/.test(
+        label,
+      )
+    )
+      try {
+        ErrorCatcher?.suspectSoftLock?.("swallowed in " + label, e);
+      } catch (_) {}
     return;
   }
   if (typeof ErrorCatcher !== "undefined" && ErrorCatcher.fatal) {
