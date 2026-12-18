@@ -462,14 +462,21 @@ socket.onerror = (err) => {
 };
 
 socket.isBusy = () =>
-  !!(
-    (typeof joinedSessionId !== "undefined" && joinedSessionId) ||
-    (typeof createdSessionId !== "undefined" && createdSessionId) ||
-    (typeof ThisSessionId !== "undefined" && ThisSessionId) ||
-    (typeof isconnectedtosession !== "undefined" && isconnectedtosession) ||
-    (typeof twoPlayersConnected !== "undefined" && twoPlayersConnected) ||
-    (typeof amReady !== "undefined" && amReady)
-  );
+  typeof twoPlayersConnected !== "undefined" && !!twoPlayersConnected;
+
+socket.beforeIdle = async () => {
+  if (!ThisSessionId && !isconnectedtosession) return;
+  socket.sendJson({
+    type: createdSessionId ? "cancelSession" : "leaveSession",
+    code: ThisSessionId,
+    silent: true,
+  });
+  await socket._tx;
+  try {
+    window.dcDuelClearBond?.();
+  } catch (e) {}
+  reset_menu(); // local state/UI only, sends nothing
+};
 
 socket.onclose = (event) => {
   if (socket.idle) return; // intentional idle disconnect, not a failure -> no brick screen

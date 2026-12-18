@@ -208,6 +208,11 @@ let globalerrsocketsshowingmessgae = false;
         return false;
       this._idleClosing = true;
       try {
+        if (typeof this.beforeIdle === "function") {
+          try {
+            await this.beforeIdle(reason);
+          } catch (e) {}
+        }
         if (this.ready && this.ws && this.ws.readyState === 1) {
           this.sendJson({
             type: "idle_disconnect",

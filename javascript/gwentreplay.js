@@ -11,6 +11,18 @@
   let nextId = 0;
   const history = [];
   const KEEP = 5;
+  let liveSha = null;
+  const currentSha = () =>
+    (liveSha ||= fetch(
+      `https://api.github.com/repos/${REPO}/commits?per_page=1`,
+    )
+      .then((r) => r.json())
+      .then((j) => {
+        if (!/^[0-9a-f]{40}$/.test(j[0].sha)) throw new Error("bad sha");
+        return j[0].sha;
+      })
+      .catch(() => ((liveSha = null), null)));
+  currentSha();
   const idOf = (c) => ids.get(c) || (ids.set(c, ++nextId), nextId);
   const fog = () => get(() => FogOfWar.active, false);
   const get = (f, d = null) => {
@@ -21,6 +33,11 @@
     }
   };
   const isLocal = (u) => /^(blob:|data:)/.test(u);
+
+  const EXT = ".gwedr.html";
+  const stamp = (r) =>
+    new Date(r.start).toISOString().slice(0, 16).replace(/:/g, "-");
+  const fname = (r, kind) => `gwent-replay-${stamp(r)}-${kind}${EXT}`;
 
   const db = () =>
     new Promise((ok, no) => {
@@ -95,10 +112,55 @@
     }
   })().catch((e) => console.warn("[replay]", e));
 
-  const toData = async (url) => {
+  const drawIcon = (im) => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const x = c.getContext("2d");
+    if (im) x.drawImage(im, 0, 0, 64, 64);
+    else {
+      x.fillStyle = "#17130e";
+      x.beginPath();
+      x.arc(32, 32, 31, 0, Math.PI * 2);
+      x.fill();
+      x.lineWidth = 4;
+      x.strokeStyle = "#e9b949";
+      x.stroke();
+      x.fillStyle = "#e9b949";
+      x.font = "bold 38px Georgia,serif";
+      x.textAlign = "center";
+      x.textBaseline = "middle";
+      x.fillText("G", 32, 35);
+    }
+    return c.toDataURL("image/png");
+  };
+  const iconPng = async (urls) => {
+    for (const url of [...new Set(urls.filter(Boolean))]) {
+      let obj = "";
+      try {
+        const r = await fetch(url, { cache: "force-cache" });
+        if (!r.ok) continue;
+        const blob = await r.blob();
+        if (/^text\/html/i.test(blob.type)) continue;
+        obj = URL.createObjectURL(blob);
+        const im = await new Promise((ok, no) => {
+          const i = new Image();
+          i.onload = () => ok(i);
+          i.onerror = no;
+          i.src = obj;
+        });
+        return drawIcon(im);
+      } catch {
+      } finally {
+        if (obj) URL.revokeObjectURL(obj);
+      }
+    }
+    return drawIcon(null);
+  };
+  const toData = async (url, strict) => {
     const r = await fetch(url, { cache: "force-cache" });
     if (!r.ok) throw new Error(r.status);
     const blob = await r.blob();
+    if (strict && /^text\/html/i.test(blob.type)) throw new Error("html");
     return new Promise((ok) => {
       const f = new FileReader();
       f.onload = () => ok(f.result);
@@ -139,6 +201,17 @@
     return layers.length ? layers : null;
   };
 
+  const NN = { me: "NotNamedPlayer-Me", op: "NotNamedPlayer-Opponent" };
+  const fallbackNames = (side) => {
+    const set = new Set(["", side === "op" ? "Opponent" : "You"]);
+    if (side === "me") set.add("$$valexample$$");
+    for (const t of Object.values(get(() => STRNG, {})))
+      for (const v of [t?.ui?.elem?.definesJS?.players?.[side]])
+        if (typeof v === "string") set.add(v.trim());
+    return set;
+  };
+  const pName = (side, raw) =>
+    fallbackNames(side).has(String(raw ?? "").trim()) ? NN[side] : raw;
   const pfpOf = (id) => {
     const v = document
       .querySelector(`#stats-${id} .profile-img`)
@@ -199,22 +272,33 @@
   function side(p, id, showHand) {
     const hand = get(() => p.hand.cards, []);
     return {
-      name:
+      name: pName(
+        id,
         get(
           () =>
             document.querySelector(
               `#stats-${id} [id^="name"], #stats-${id} .profile-name`,
             ).textContent,
         ) || get(() => p.name, id),
+      ),
       pfp:
         pfpOf(id) ||
         bg(document.querySelector(`#stats-${id} .profile-img`)) ||
         bg(document.querySelector(`#stats-${id} .profile-img > *`)),
+      faction: get(() => p.deck_data.faction, null),
+      factionName: get(() => factions[p.deck_data.faction].name, ""),
+      shield:
+        bg(document.querySelector(`#stats-${id} .profile-img > div > div`)) ||
+        get(
+          () => [asset(`img/icons/deck_shield_${p.deck_data.faction}.png`)],
+          null,
+        ),
       hp: get(() => p.health, 0),
       total: get(() => p.total, 0),
       passed: !!get(() => p.passed),
       deck: get(() => p.deck.cards.length, 0),
       grave: get(() => p.grave.cards.length, 0),
+      graveCards: get(() => cards(p.grave.cards), []),
       leader: get(() => card(p.leader)),
       used: get(() => !p.leaderAvailable, false),
       hand: showHand ? cards(hand) : hand.length,
@@ -234,10 +318,25 @@
       dim: f.classList.contains("dim"),
     };
   }
+  const potionsOf = (p) =>
+    Object.entries(
+      get(() => potions.active_potions[p.ThatPlayerId], null) || {},
+    )
+      .filter(([, x]) => x?.active)
+      .map(([id, x]) => ({
+        id,
+        key: x.translation_key,
+        turns: x.turns_left,
+        tpl: String(get(() => getTranslation(x.translation_key), "") || ""),
+      }));
   function snapshot() {
     const rows = get(() => board.row, []);
     return {
       fog: fog(),
+      potions: {
+        me: get(() => potionsOf(player_me), []),
+        op: get(() => potionsOf(player_op), []),
+      },
       me: side(
         get(() => player_me),
         "me",
@@ -416,14 +515,30 @@
     });
     watchNotifications();
     schedule();
-    fetch(`https://api.github.com/repos/${REPO}/commits?per_page=1`)
-      .then((r) => r.json())
-      .then((j) => {
-        sha = j[0].sha;
-        if (rec) rec.sha = sha;
-      })
-      .catch(() => {});
+    currentSha().then((v) => {
+      if (!v) return;
+      sha = v;
+      if (rec) rec.sha = sha;
+    });
   }
+  const myPfp = (r) => {
+    try {
+      const st = [...r.events].reverse().find((e) => e.k === "state");
+      const key = st?.s?.me?.pfp?.[0];
+      const url = Object.entries(r.keys).find(([, k]) => k === key)?.[0];
+      if (!url || /^(blob:|data:)/.test(url)) return null;
+      const id = decodeURIComponent(
+        url
+          .split(/[?#]/)[0]
+          .split("/")
+          .pop()
+          .replace(/\.[^.]*$/, ""),
+      );
+      return id ? { name: id, id, url } : null;
+    } catch {
+      return null;
+    }
+  };
   async function end(reason) {
     if (!rec) return;
     tick();
@@ -436,7 +551,11 @@
         "?",
       ),
       server: rec.server,
-      players: get(() => [player_me.name, player_op.name], []),
+      players: get(
+        () => [pName("me", player_me.name), pName("op", player_op.name)],
+        [],
+      ),
+      pfp: myPfp(rec),
     };
     rec.meta = meta;
     watcher?.disconnect();
@@ -457,6 +576,51 @@
     history.unshift({ meta, z: await gzip(JSON.stringify(r)) });
     history.length = Math.min(history.length, KEEP);
     await saveHistory();
+    autoExport(r).catch((e) => console.warn("[replay] auto export", e));
+  }
+
+  const autoExportOn = () =>
+    location.hostname === "localhost" &&
+    location.port === "1111" &&
+    /[?&#]autoexportreplay=1/i.test(location.search + location.hash);
+  function autoNotice(text) {
+    try {
+      if (
+        typeof pushMessage === "function" &&
+        typeof formatMessage2 === "function"
+      )
+        pushMessage(
+          formatMessage2(`<color=#41FA66>[AUTO]</color> ${text}`),
+          9000,
+        );
+      else if (typeof showSideTooltip === "function")
+        showSideTooltip(`[AUTO] ${text}`, 9000);
+    } catch (e) {
+      console.warn("[replay]", e);
+    }
+  }
+  async function autoExport(r) {
+    if (!autoExportOn()) return;
+    try {
+      const { html } = await build(r, true, () => {});
+      const name = fname(r, "full");
+      const res = await fetch(
+        "http://localhost:1111/local-api/save_replay?name=" +
+          encodeURIComponent(name),
+        {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: html,
+        },
+      );
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || j.code !== 1) throw new Error(j.error || res.status);
+      console.log("[replay] auto exported", j.path);
+      autoNotice(`Exported replay to "${j.path}"`);
+    } catch (e) {
+      console.warn("[replay] auto export failed", e);
+      autoNotice(`Replay export failed: ${e.message || e}`);
+    }
   }
 
   const clone = (v) => get(() => JSON.parse(JSON.stringify(v)), {});
@@ -477,7 +641,12 @@
         card_info: t.card_info,
         factions: t.factions,
         ability: t.ability,
-        ui: { notif: t.ui?.notif, replay: t.ui?.replay },
+        potions: t.potions,
+        ui: {
+          notif: t.ui?.notif,
+          replay: t.ui?.replay,
+          elem: { definesJS: { players: t.ui?.elem?.definesJS?.players } },
+        },
         card: pick(t.card, cardsUsed.map((c) => c.filename).concat(files)),
       });
     }
@@ -551,6 +720,115 @@
       host: url.replace(/^wss?:\/\//, ""),
     };
   };
+  const pnGame = (n) =>
+    n === "NotNamedPlayer-Me"
+      ? get(() => getTranslation("ui.elem.definesJS.players.me"), "You")
+      : n === "NotNamedPlayer-Opponent"
+        ? get(() => getTranslation("ui.elem.definesJS.players.op"), "Opponent")
+        : n;
+  function report(r, assetCount, full) {
+    const states = r.events.filter((e) => e.k === "state");
+    const kinds = {};
+    r.events.forEach((e) => (kinds[e.k] = (kinds[e.k] || 0) + 1));
+    const rounds = [];
+    const peak = { me: 0, op: 0 };
+    let passes = { me: 0, op: 0 },
+      prev = null;
+    for (const { t, s } of states) {
+      for (const side of ["me", "op"]) {
+        peak[side] = Math.max(peak[side], s[side]?.total || 0);
+        if (prev && s[side].passed && !prev[side].passed) passes[side]++;
+      }
+      if (prev) {
+        const lostMe = s.me.hp < prev.me.hp,
+          lostOp = s.op.hp < prev.op.hp;
+        if (lostMe || lostOp)
+          rounds.push({
+            n: rounds.length + 1,
+            t,
+            me: prev.me.total,
+            op: prev.op.total,
+            winner: lostMe && lostOp ? "draw" : lostMe ? "op" : "me",
+          });
+      }
+      prev = s;
+    }
+    const last = prev;
+    const wins = (w) => rounds.filter((x) => x.winner === w).length;
+    const side = (id) => ({
+      faction: last?.[id]?.faction ?? null,
+      leader: last?.[id]?.leader?.[4] ?? null,
+      roundsWon: wins(id),
+      peakTotal: peak[id],
+      passes: passes[id],
+    });
+    return {
+      winner:
+        wins("me") === wins("op")
+          ? "draw"
+          : wins("me") > wins("op")
+            ? "me"
+            : "op",
+      rounds,
+      me: side("me"),
+      op: side("op"),
+      states: states.length,
+      events: kinds,
+      cards: Object.keys(r.info || {}).length,
+      assets: assetCount,
+      embedded: !!full,
+      languages: Object.keys(r.i18n || {}),
+    };
+  }
+  async function wrap(meta, shell, data) {
+    const z = async (text) => {
+      const u = new Uint8Array(
+        await new Response(
+          new Blob([text]).stream().pipeThrough(new CompressionStream("gzip")),
+        ).arrayBuffer(),
+      );
+      let bin = "";
+      for (let i = 0; i < u.length; i += 32768)
+        bin += String.fromCharCode.apply(null, u.subarray(i, i + 32768));
+      return btoa(bin);
+    };
+    const BOOT =
+      "const s=document.currentScript,H=document.documentElement,st=document.createElement('style');" +
+      "st.textContent='html{background:#17130e}body{display:none}#gwl{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#17130e;color:#f4e7c3;font:16px Georgia,serif;text-align:center;padding:20px}#gwl i{width:46px;height:46px;border:4px solid #6f5830;border-top-color:#e9b949;border-radius:50%;animation:gwl 1s linear infinite}@keyframes gwl{to{transform:rotate(360deg)}}';" +
+      "document.head.appendChild(st);" +
+      "const L=document.createElement('div');L.id='gwl';L.innerHTML='<i></i><span>Loading replay...</span>';H.appendChild(L);" +
+      "const say=x=>{L.lastChild.textContent=x};" +
+      "addEventListener('DOMContentLoaded',async()=>{try{" +
+      "say('Reading replay file...');" +
+      "const t=[...document.body.childNodes].map(n=>n==s?'<scr'+'ipt>'+s.text+'</scr'+'ipt>':n.textContent).join('');" +
+      "const J=JSON.parse(t);" +
+      "const u=async x=>new Response(new Blob([Uint8Array.from(atob(x),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text();" +
+      "say('Unpacking player...');" +
+      "const h=(await u(J.shell)).split('@@DATA@@').join(J.data);" +
+      "say('Starting...');" +
+      "document.open();document.write(h);document.close()" +
+      "}catch(e){L.firstChild.style.display='none';say('Could not open this replay: '+(e&&e.message||e))}})";
+    const esc = (t) =>
+      t.replace(
+        /[<>&\u007f-\uffff]/g,
+        (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
+      );
+    return (
+      '{"boot":"<scr' +
+      "ipt>" +
+      BOOT +
+      "</scr" +
+      'ipt>",' +
+      '"format":"gwedr","schema":2,"meta":' +
+      esc(JSON.stringify(meta)) +
+      ',"shell":"' +
+      (await z(shell)) +
+      '"' +
+      ',"data":"' +
+      data +
+      '"}'
+    );
+  }
   const metaTag = (m) =>
     "<meta-gwenting>" +
     JSON.stringify(m).replace(
@@ -563,7 +841,7 @@
     /[?&#]expor+t?jsonreplayshow=1/i.test(location.search + location.hash);
 
   const raw = (r, p) =>
-    `https://raw.githubusercontent.com/${REPO}/${r.sha}/${encodeURI(p.replace(/^(\.?\/)+/, ""))}`;
+    `https://raw.githubusercontent.com/${REPO}/${r.sha}/${encodeURI(p.split("?")[0].replace(/^(\.?\/)+/, "")).replace(/#/g, "%23")}`;
   const parallel = () => {
     const c = navigator.connection;
     return c && (c.saveData || c.effectiveType !== "4g") ? 2 : 4;
@@ -575,6 +853,17 @@
     let next = 0,
       done = 0,
       failed = 0;
+    const live = full ? await currentSha() : null;
+    const same = r.sha === "HEAD" || (!!live && r.sha === live);
+    console.log(
+      "[replay] sha",
+      r.sha,
+      live
+        ? same
+          ? "(matches current)"
+          : `(current is ${live})`
+        : "(current unknown)",
+    );
     progress(0, list.length);
     const worker = async () => {
       while (next < list.length) {
@@ -585,9 +874,20 @@
           assets[k] = url;
           if (full) {
             src[k] = url;
-            assets[k] = await toData(v)
-              .catch(() => toData(url))
-              .catch(() => (failed++, url));
+            const tries = /^https?:/.test(v)
+              ? [v]
+              : same
+                ? [v, url]
+                : live
+                  ? [url]
+                  : [url, v];
+            let got = null;
+            for (const t of tries) {
+              got = await toData(t, true).catch(() => null);
+              if (got) break;
+            }
+            if (!got) failed++;
+            assets[k] = got || url;
           }
         }
         progress(++done, list.length);
@@ -606,24 +906,53 @@
       lang: r.lang,
       ost: replay_ost,
     };
+    let rep = null;
+    try {
+      rep = report(r, Object.keys(assets).length, full);
+    } catch (e) {
+      console.warn("[replay] report", e);
+    }
     const meta = {
+      format: "gwedr",
+      schema: 1,
       v: r.v,
       type: full ? "heavy" : "light",
       sha: r.sha,
       lang: r.lang,
       ...r.meta,
+      report: rep,
     };
-    const iconUrl =
-      document.querySelector('link[rel~="icon"]')?.href ||
-      "https://theredmineword.github.io/GWENT/favicon.ico";
-    const icon = await toData(iconUrl).catch(() => iconUrl);
-    const html = page(
+    const esc = (t) =>
+      String(t).replace(/[&<>"]/g, (c) => "&#" + c.charCodeAt(0) + ";");
+    const title = esc(
+      [
+        (r.meta?.players || []).map(pnGame).join(" vs "),
+        r.meta?.score,
+        "Gwent replay",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    );
+    const site = location.origin + location.pathname.replace(/[^/]*$/, "");
+    const icon = await iconPng([
+      document.querySelector('link[rel~="icon"]')?.href,
+      site + "favicon.ico",
+      raw(r, "favicon.ico"),
+      raw(r, "android-chrome-192x192.png"),
+      "https://theredmineword.github.io/GWENT/favicon.ico",
+    ]);
+    const shell = page("@@DATA@@", icon, title).replace(
+      "<body>",
+      () => "<body>" + metaTag(meta),
+    );
+    const html = await wrap(
+      meta,
+      shell,
       await base64(await gzip(JSON.stringify(data))),
-      icon,
-    ).replace("<!doctype html>", () => "<!doctype html>" + metaTag(meta));
+    );
     return { html, failed };
   }
-  async function player(packed) {
+  async function player(packed, wrap) {
     const bytes = Uint8Array.from(atob(packed), (c) => c.charCodeAt(0));
     const D = JSON.parse(
       await new Response(
@@ -631,6 +960,49 @@
       ).text(),
     );
     const log = (...a) => console.log("[replay]", ...a);
+    (() => {
+      const first = document.querySelector('link[rel~="icon"]');
+      const apply = (url) => {
+        document
+          .querySelectorAll('link[rel~="icon"]')
+          .forEach((x) => x.remove());
+        const n = document.createElement("link");
+        n.rel = "icon";
+        n.type = "image/png";
+        n.href = url;
+        document.head.append(n);
+      };
+      const draw = (im) => {
+        try {
+          const c = document.createElement("canvas");
+          c.width = c.height = 64;
+          const x = c.getContext("2d");
+          if (im) x.drawImage(im, 0, 0, 64, 64);
+          else {
+            x.fillStyle = "#17130e";
+            x.beginPath();
+            x.arc(32, 32, 31, 0, Math.PI * 2);
+            x.fill();
+            x.lineWidth = 4;
+            x.strokeStyle = "#e9b949";
+            x.stroke();
+            x.fillStyle = "#e9b949";
+            x.font = "bold 38px Georgia,serif";
+            x.textAlign = "center";
+            x.textBaseline = "middle";
+            x.fillText("G", 32, 35);
+          }
+          apply(c.toDataURL("image/png"));
+        } catch (e) {}
+      };
+      const href = first?.href || "";
+      if (/^data:image\/png/.test(href)) return apply(href);
+      const im = new Image();
+      im.onload = () => draw(im);
+      im.onerror = () => draw(null);
+      im.src = href;
+      if (!href) draw(null);
+    })();
     const UI = {
       en: "Back|Play|Pause|Next|Save lite copy|Opponent hand|Weather|Hand|Bucket|score|lives|deck|grave|passed|Unknown|Victory|Defeat|Draw|Unfinished|Won by surrender|Lost by surrender|Opponent disconnected|Power|base|Row|Abilities|Official config|Custom server config|Dev environment|Close",
     };
@@ -679,6 +1051,13 @@
       D.i18n[lang]?.ui?.replay?.[k.replace(/ /g, "_")] ||
       (UI[lang] || UI.en).split("|")[KEYS.indexOf(k)] ||
       k;
+    const NN = { me: "NotNamedPlayer-Me", op: "NotNamedPlayer-Opponent" };
+    const pn = (n) =>
+      n === NN.me
+        ? tr("ui.elem.definesJS.players.me") || "You"
+        : n === NN.op
+          ? tr("ui.elem.definesJS.players.op") || "Opponent"
+          : n;
     const nested = (o, key) => key.split(".").reduce((v, k) => v?.[k], o);
     const tr = (key) => {
       const v = nested(D.i18n[lang], key) ?? nested(D.i18n.en, key);
@@ -716,7 +1095,20 @@
       c.title = D.info[key] ? nameOf(D.info[key]) : T("unknown");
       c.dataset.id = id;
       c.onclick = () => details(k, c.title, pow, D.info[key]);
-      if (pow != null) c.append(el("p", pow));
+      const inf = D.info[key];
+      if (inf?.card?.hero) {
+        c.classList.add("hero");
+        c.append(el("hs", "★"));
+      }
+      if (pow != null) {
+        const b = el("p", pow),
+          base = inf?.base;
+        if (base != null && !inf.abilities?.includes("witcherschool")) {
+          if (pow > base) b.classList.add("up");
+          else if (pow < base) b.classList.add("dn");
+        }
+        c.append(b);
+      }
       return c;
     };
     const box = (cls, [x, y, w, h], ...kids) => {
@@ -729,10 +1121,20 @@
     function side(p, me, fogged) {
       const f = box("pfp", [6.66, me ? 62.89 : 25.58, 5.14, 10]);
       f.style.backgroundImage = img(p.pfp);
+      const y0 = me ? 62.89 : 25.58;
+      const shield = box("sh", [8.7, y0 + 7, 3.2, 3.2]);
+      shield.style.backgroundImage = img(p.shield);
+      const fname = p.faction
+        ? tr("factions." + p.faction + ".name") || p.factionName
+        : "";
+      const fbox = box("t fn", [12.43, me ? 70.3 : 27.95, 9.73, 2.3], fname);
+      fbox.title = fname;
       const gem = (n) => el("gem" + (n < p.hp ? " on" : ""));
       return [
         f,
-        box("t", [12.43, me ? 67.4 : 25.12, 9.73, 2.8], p.name),
+        ...(p.shield ? [shield] : []),
+        ...(fname ? [fbox] : []),
+        box("t", [12.43, me ? 67.4 : 25.12, 9.73, 2.8], pn(p.name)),
         box(
           "hand",
           [12.49, me ? 62.74 : 32.57, 9.6, 3.87],
@@ -753,11 +1155,16 @@
               box("z", [7.29, me ? 77.22 : 7.55, 5.24, 12.5], cardEl(p.leader)),
             ].map((d) => (p.used && d.classList.add("used"), d))
           : []),
-        box(
-          "pile",
-          [80.36, me ? 76.44 : 6.5, 5.8, 13.5],
-          `${T("grave")}\n${p.grave}`,
-        ),
+        (() => {
+          const d = box(
+            "pile",
+            [80.36, me ? 76.44 : 6.5, 5.8, 13.5],
+            `${T("grave")}\n${p.grave}`,
+          );
+          d.style.cursor = "pointer";
+          d.onclick = () => showGrave(p, me);
+          return d;
+        })(),
         box(
           "pile",
           [89.71, me ? 76.4 : 6.47, 5.8, 13.5],
@@ -842,10 +1249,9 @@
         dim: true,
       };
       const r = $("game").getBoundingClientRect(),
-        W = document.documentElement.clientWidth,
+        W = document.documentElement.clientWidth || innerWidth,
         H = innerHeight;
-      const sides =
-        r.left > H - r.height - $("game").nextElementSibling.offsetHeight;
+      const sides = r.left > 1 && r.left >= r.top;
       const rects = sides
         ? [
             [0, 0, r.left, H],
@@ -926,6 +1332,24 @@
         ...side(s.op, false, s.fog),
         ...side(s.me, true, s.fog),
         ...rows,
+        ...[
+          [s.potions?.op, 21.2],
+          [s.potions?.me, 55.6],
+        ].flatMap(([list, y]) =>
+          list?.length
+            ? [
+                box(
+                  "pot",
+                  [0.5, y, 22.5, 3.4],
+                  ...list.map((x) => {
+                    const b = el("pb", `🧪 ${potionName(x)} (${x.turns})`);
+                    b.title = potionText(x);
+                    return b;
+                  }),
+                ),
+              ]
+            : [],
+        ),
         box("z", [7.39, 41.16, 14.55, 12.75], ...s.weather.map(cardEl)),
         box("z", [30.23, 78.04, 48.56, 11.83], ...s.me.hand.map(cardEl)),
         ...(s.bucketBg || s.bucket.length
@@ -940,14 +1364,288 @@
         $("game").prepend(
           el(
             "final",
-            `${T(D.result)}\n${m.players.join(" vs ")}\n${m.score} | ${time} | ${new Date(m.end).toLocaleString()}\n${T(m.server.type)}${m.server.host ? ` (${m.server.host})` : ""}`,
+            `${T(D.result)}\n${m.players.map(pn).join(" vs ")}\n${m.score} | ${time} | ${new Date(m.end).toLocaleString()}\n${T(m.server.type)}${m.server.host ? ` (${m.server.host})` : ""}`,
           ),
         );
       }
       moving = before && enter(before) ? MOVE : 0;
       $("seek").value = i;
       $("pos").textContent = `${i + 1}/${states.length}`;
+      markChanges();
+      renderLog();
     }
+    function markChanges() {
+      const prev = states[i - 1]?.s;
+      if (!prev) return;
+      const old = new Map();
+      [
+        ...prev.rows.flatMap((r) => r.cards),
+        ...prev.weather,
+        ...prev.bucket,
+        ...prev.me.hand,
+      ].forEach((c) => c[2] != null && old.set(String(c[3]), c[2]));
+      document.querySelectorAll("#game .c").forEach((c) => {
+        const now = Number(c.querySelector(".p")?.textContent),
+          was = old.get(c.dataset.id);
+        if (was == null || isNaN(now) || now === was) return;
+        const d = now - was;
+        c.append(
+          el("dl " + (d > 0 ? "up" : "dn"), (d > 0 ? "+" : "−") + Math.abs(d)),
+        );
+      });
+    }
+
+    const potionTpl = (x) => tr(x.key) || x.tpl || x.id;
+    const potionName = (x) =>
+      plain((/<color[^>]*>(.*?)<\/color>/.exec(potionTpl(x)) || [, x.id])[1]);
+    const potionText = (x) =>
+      plain(String(potionTpl(x)).replace(/<\/?color[^>]*>/g, "")).replace(
+        "%s",
+        x.turns,
+      );
+    const LOGDEF = {
+      log_download: "Save log (.txt)",
+      grave_title: "Graveyard: {p}",
+      grave_empty: "Empty.",
+      grave_unknown:
+        "The card list was not recorded in this replay ({n} cards).",
+      log_potion_on: "{t} became active for {p}",
+      log_potion_off: "{t} ended for {p}",
+      log: "Log",
+      log_empty: "Nothing yet.",
+      log_played: "{p} played {c} into {r}",
+      log_played_weather: "{p} played {c} (weather)",
+      log_added: "{c} was added to {r}",
+      log_added_weather: "{c} was added to the weather",
+      log_added_bucket: "{c} was added to the bucket",
+      log_added_bucket_by: "{c} was added to the bucket by {p}'s leader",
+      log_moved: "{c} moved to {r}",
+      log_removed: "{c} left the board",
+      log_cleared: "Board cleared ({n} cards)",
+      log_passed: "{p} passed",
+      log_life: "{p} lost a life ({n} left)",
+      log_leader: "{p} used leader {c}",
+      log_drew: "{p} drew {c}",
+      log_drew_n: "{p} drew {n} cards",
+      log_row_close: "Close Combat row",
+      log_row_ranged: "Ranged row",
+      log_row_siege: "Siege row",
+      log_side_me: "your",
+      log_side_op: "enemy",
+    };
+    const L = (k, v = {}) =>
+      String(D.i18n[lang]?.ui?.replay?.[k] || LOGDEF[k] || k).replace(
+        /\{(\w+)\}/g,
+        (m, n) => (v[n] != null ? v[n] : m),
+      );
+    const ROW_TYPE = ["siege", "ranged", "close", "close", "ranged", "siege"];
+    function locate(s) {
+      const m = new Map();
+      s.rows.forEach((r, n) => {
+        r.cards.forEach((c) => m.set(c[3], { z: "row", r: n }));
+        if (r.special) m.set(r.special[3], { z: "row", r: n });
+      });
+      s.weather.forEach((c) => m.set(c[3], { z: "wx" }));
+      s.bucket.forEach((c) => m.set(c[3], { z: "bk" }));
+      s.me.hand.forEach((c) => m.set(c[3], { z: "hand" }));
+      return m;
+    }
+    const logEntries = (() => {
+      const out = [];
+      const count = (h) => (Array.isArray(h) ? h.length : Number(h) || 0);
+      const allCards = (s) =>
+        [
+          ...s.rows.flatMap((r) => [...r.cards, r.special]),
+          ...s.weather,
+          ...s.bucket,
+          ...s.me.hand,
+        ].filter(Boolean);
+      for (let k = 1; k < states.length; k++) {
+        const a = states[k - 1].s,
+          b = states[k].s,
+          pa = locate(a),
+          pb = locate(b),
+          add = (key, v) => out.push({ i: k, key, v });
+        let opBudget = Math.max(0, count(a.op.hand) - count(b.op.hand));
+        const nm = { me: b.me.name, op: b.op.name };
+        const names = new Map();
+        allCards(b).forEach((c) => names.set(c[3], { c: c[1], ck: c[5] }));
+        allCards(a).forEach(
+          (c) => names.has(c[3]) || names.set(c[3], { c: c[1], ck: c[5] }),
+        );
+        for (const [id, w] of pb) {
+          if (w.z === "hand") continue;
+          const was = pa.get(id);
+          if (was && was.z === w.z && was.r === w.r) continue;
+          const cn = names.get(id) || {},
+            place = w.z === "row" ? { r: w.r } : {};
+          if (was && was.z !== "hand") {
+            if (w.z === "row") add("log_moved", { ...cn, ...place });
+            continue;
+          }
+          if (w.z === "bk") {
+            const lead = ["me", "op"].filter((x) => b[x].used);
+            lead.length === 1
+              ? add("log_added_bucket_by", { ...cn, p: nm[lead[0]] })
+              : add("log_added_bucket", { ...cn });
+            continue;
+          }
+          let who = null;
+          if (was && was.z === "hand") who = "me";
+          else if (opBudget > 0) ((who = "op"), opBudget--);
+          const suffix = w.z === "wx" ? "_weather" : "";
+          add((who ? "log_played" : "log_added") + suffix, {
+            ...cn,
+            p: who ? nm[who] : "",
+            ...place,
+          });
+        }
+        const gone = [...pa].filter(([id, w]) => w.z !== "hand" && !pb.has(id));
+        if (gone.length >= 4) add("log_cleared", { n: gone.length });
+        else
+          gone.forEach(([id]) =>
+            add("log_removed", { ...(names.get(id) || {}) }),
+          );
+        for (const who of ["me", "op"]) {
+          if (b[who].passed && !a[who].passed)
+            add("log_passed", { p: nm[who] });
+          if (b[who].hp < a[who].hp)
+            add("log_life", { p: nm[who], n: b[who].hp });
+          if (b[who].used && !a[who].used)
+            add("log_leader", {
+              p: nm[who],
+              c: b[who].leader?.[1] || "",
+              ck: b[who].leader?.[5],
+            });
+        }
+        for (const who of ["me", "op"]) {
+          const before = new Map(
+              (a.potions?.[who] || []).map((x) => [x.id, x]),
+            ),
+            after = new Map((b.potions?.[who] || []).map((x) => [x.id, x]));
+          after.forEach(
+            (x, id) =>
+              before.has(id) || add("log_potion_on", { p: nm[who], pot: x }),
+          );
+          before.forEach(
+            (x, id) =>
+              after.has(id) || add("log_potion_off", { p: nm[who], pot: x }),
+          );
+        }
+        const drawn = b.me.hand.filter((c) => !pa.has(c[3]));
+        if (drawn.length > 3) add("log_drew_n", { p: nm.me, n: drawn.length });
+        else
+          drawn.forEach((c) =>
+            add("log_drew", { p: nm.me, c: c[1], ck: c[5] }),
+          );
+      }
+      D.events
+        .filter((e) => e.k === "notif" && (e.en || e.local))
+        .forEach((e) => {
+          let n = 0;
+          while (n + 1 < states.length && states[n + 1].t <= e.t) n++;
+          out.push({ i: n, raw: e });
+        });
+      return out
+        .map((e, n) => ({ ...e, n }))
+        .sort((x, y) => x.i - y.i || x.n - y.n);
+    })();
+    function showGrave(p, me) {
+      stop();
+      $("card")?.remove();
+      const box = el("card gv"),
+        x = document.createElement("button");
+      box.id = "card";
+      x.className = "x";
+      x.textContent = "✕";
+      x.title = T("close");
+      x.setAttribute("aria-label", x.title);
+      box.append(x, el("nm", L("grave_title", { p: pn(p.name) })));
+      if (!p.graveCards) box.append(el("", L("grave_unknown", { n: p.grave })));
+      else if (!p.graveCards.length) box.append(el("", L("grave_empty")));
+      else {
+        const grid = el("gg");
+        grid.append(...p.graveCards.map(cardEl));
+        box.append(grid);
+      }
+      x.onclick = (ev) => (ev.stopPropagation(), box.remove());
+      document.body.append(box);
+    }
+    function logTxt() {
+      const clock = (ms) =>
+          `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`,
+        t0 = states[0]?.t || 0,
+        m = D.meta,
+        first = states[0]?.s,
+        head = [
+          "GWENT replay log",
+          (m?.players || [first?.me.name, first?.op.name]).map(pn).join(" vs "),
+          [T(D.result), m?.score].filter(Boolean).join(" | "),
+          m?.end ? new Date(m.end).toLocaleString() : "",
+        ].filter(Boolean);
+      head.push("");
+      return (
+        head.join("\n") +
+        "\n" +
+        logEntries
+          .map(
+            (e) => `[${clock(Math.max(0, states[e.i].t - t0))}] ${logText(e)}`,
+          )
+          .join("\n") +
+        "\n"
+      );
+    }
+    function downloadLog() {
+      const a = document.createElement("a"),
+        url = URL.createObjectURL(
+          new Blob([logTxt()], { type: "text/plain;charset=utf-8" }),
+        );
+      a.href = url;
+      a.download = `gwent-replay-log-${new Date(D.meta?.end || Date.now()).toISOString().slice(0, 16).replace(/:/g, "-")}.txt`;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }
+    $("logdl").onclick = downloadLog;
+    function logText(e) {
+      if (e.raw)
+        return plain(
+          tr("ui.notif." + e.raw.name) || e.raw.local || e.raw.en,
+        ).replace(/\n+/g, " ");
+      const v = { ...e.v };
+      if (v.p) v.p = pn(v.p);
+      if (v.ck && D.info[v.ck]) v.c = nameOf(D.info[v.ck]);
+      else if (v.c === "Unknown") v.c = T("unknown");
+      if (v.pot) v.t = potionName(v.pot);
+      if (v.r != null)
+        v.r =
+          L("log_row_" + ROW_TYPE[v.r]) +
+          (v.r < 3 ? " (" + L("log_side_op") + ")" : "");
+      return L(e.key, v);
+    }
+    function renderLog() {
+      const p = $("logp");
+      if (!p || p.hidden) return;
+      const shown = logEntries.filter((e) => e.i <= i);
+      p.replaceChildren(
+        ...(shown.length
+          ? shown.map((e) => {
+              const d = el(
+                "lg" + (e.raw ? " lgn" : "") + (e.i === i ? " lgc" : ""),
+              );
+              d.textContent = logText(e);
+              d.onclick = () => (stop(), show(e.i));
+              return d;
+            })
+          : [el("lg", L("log_empty"))]),
+      );
+      p.scrollTop = p.scrollHeight;
+    }
+    $("logbtn").onclick = () => {
+      $("logp").hidden = !$("logp").hidden;
+      renderLog();
+    };
     function parseABC(abc) {
       const BASE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 },
         FIFTHS = { F: -1, C: 0, G: 1, D: 2, A: 3, E: 4, B: 5 };
@@ -1206,7 +1904,9 @@
           ? o.instruments[x.voice]
           : byProgram(song.programs[x.voice]);
         const ins = INSTRUMENTS[name],
-          end = when + Math.max(x.d, ins.a + 0.05);
+          atk = Math.max(ins.a, 0.012),
+          rel = 0.18,
+          end = when + Math.max(x.d, atk + 0.05);
         const osc = ctx.createOscillator(),
           filter = ctx.createBiquadFilter(),
           g = ctx.createGain();
@@ -1216,13 +1916,17 @@
             new Float32Array([0, ...ins.h]),
           )),
         );
-        osc.frequency.value = 440 * 2 ** ((x.midi - 69) / 12);
+        const freq = 440 * 2 ** ((x.midi - 69) / 12);
+        const peak = 0.1 * Math.min(1, (700 / freq) ** 0.6);
+        osc.frequency.value = freq;
         filter.type = "lowpass";
-        filter.frequency.value = ins.cut;
+        filter.frequency.value = Math.min(ins.cut, Math.max(700, freq * 5));
+        filter.Q.value = 0.2;
         g.gain.setValueAtTime(0, when);
-        g.gain.linearRampToValueAtTime(0.12, when + ins.a);
-        g.gain.exponentialRampToValueAtTime(0.12 * ins.hold, end);
-        g.gain.linearRampToValueAtTime(0, end + 0.08);
+        g.gain.linearRampToValueAtTime(peak, when + atk);
+        g.gain.exponentialRampToValueAtTime(peak * ins.hold, end);
+        g.gain.setValueAtTime(peak * ins.hold, end);
+        g.gain.linearRampToValueAtTime(0, end + rel);
         if (ins.vib) {
           const lfo = ctx.createOscillator(),
             depth = ctx.createGain();
@@ -1230,18 +1934,18 @@
           depth.gain.value = osc.frequency.value * 0.005;
           lfo.connect(depth).connect(osc.frequency);
           lfo.start(when);
-          lfo.stop(end + 0.1);
+          lfo.stop(end + rel + 0.05);
         }
         osc.connect(filter).connect(g).connect(out);
         osc.start(Math.max(when, ctx.currentTime));
-        osc.stop(end + 0.1);
+        osc.stop(end + rel + 0.05);
       }
       function pump() {
         while (ctx.state === "running") {
           const x = song.notes[at],
             when = loop + x.t;
-          if (when > ctx.currentTime + 1) break;
-          if (when >= ctx.currentTime - 0.1) tone(x, when);
+          if (when > ctx.currentTime + 3) break;
+          if (when >= ctx.currentTime - 0.25) tone(x, when);
           if (++at >= song.notes.length) ((at = 0), (loop += song.length));
         }
       }
@@ -1254,9 +1958,37 @@
             out = ctx.createGain();
             out.gain.value = level();
             const limit = ctx.createDynamicsCompressor();
-            out.connect(limit).connect(ctx.destination);
+            limit.threshold.value = -20;
+            limit.knee.value = 30;
+            limit.ratio.value = 4;
+            limit.attack.value = 0.01;
+            limit.release.value = 0.3;
+            const tame = ctx.createBiquadFilter();
+            tame.type = "lowpass";
+            tame.frequency.value = 6500;
+            tame.Q.value = 0.3;
+            const len = Math.floor(ctx.sampleRate * 1.4),
+              ir = ctx.createBuffer(2, len, ctx.sampleRate);
+            for (let c = 0; c < 2; c++) {
+              const d = ir.getChannelData(c);
+              for (let k = 0; k < len; k++)
+                d[k] = (Math.random() * 2 - 1) * (1 - k / len) ** 3;
+            }
+            const verb = ctx.createConvolver(),
+              wet = ctx.createGain();
+            verb.buffer = ir;
+            wet.gain.value = 0.22;
+            out.connect(tame);
+            tame.connect(limit);
+            tame.connect(verb);
+            verb.connect(wet);
+            wet.connect(limit);
+            limit.connect(ctx.destination);
             loop = ctx.currentTime + 0.1;
             setInterval(pump, 200);
+            document.addEventListener("visibilitychange", () => {
+              if (!document.hidden) ctx.resume().then(pump);
+            });
           }
           ctx.resume().then(pump);
         },
@@ -1424,16 +2156,35 @@
         step();
       }, wait / speed);
     }
-    addEventListener("resize", () => {
-      const s = states[i]?.s;
-      if (!s) return;
-      const theme = D.events
-        .filter(
-          (e) => e.k === "theme" && e.key === "board" && e.t <= states[i].t,
-        )
-        .pop();
-      frame(theme ? theme.a : s.board);
+    let relayoutRaf = 0;
+    function relayout() {
+      cancelAnimationFrame(relayoutRaf);
+      relayoutRaf = requestAnimationFrame(() => {
+        const nav = document.querySelector("nav");
+        if (nav)
+          document.documentElement.style.setProperty(
+            "--navh",
+            nav.offsetHeight + "px",
+          );
+        const s = states[i]?.s;
+        if (!s) return;
+        const theme = D.events
+          .filter(
+            (e) => e.k === "theme" && e.key === "board" && e.t <= states[i].t,
+          )
+          .pop();
+        frame(theme ? theme.a : s.board);
+      });
+    }
+    addEventListener("resize", relayout);
+    addEventListener("orientationchange", () => {
+      relayout();
+      setTimeout(relayout, 250);
     });
+    if (window.visualViewport)
+      visualViewport.addEventListener("resize", relayout);
+    relayout();
+    setTimeout(relayout, 300);
     $("seek").max = states.length - 1;
     $("seek").oninput = (e) => {
       stop();
@@ -1462,6 +2213,8 @@
       $("prev").textContent = T("back");
       $("next").textContent = T("next");
       $("lite").textContent = T("lite");
+      $("logbtn").textContent = "☰ " + L("log");
+      $("logdl").textContent = "⬇ " + L("log_download");
       $("play").textContent = T(timeout ? "pause" : "play");
       $("res").textContent = T(D.result);
     }
@@ -1482,10 +2235,11 @@
         const doc = document.documentElement.cloneNode(true);
         doc.querySelector("#game").replaceChildren();
         const tag = doc.querySelector("meta-gwenting");
-        const head = tag
-          ? `<meta-gwenting>${tag.innerHTML.replace('"type":"heavy"', '"type":"light"')}</meta-gwenting>`
-          : "";
-        tag?.remove();
+        const raw = (tag?.textContent || "{}").replace(
+          '"type":"heavy"',
+          '"type":"light"',
+        );
+        if (tag) tag.textContent = raw;
         doc.querySelector("#lite").hidden = true;
         const z = await new Response(
           new Blob([JSON.stringify(d)])
@@ -1494,14 +2248,21 @@
         ).arrayBuffer();
         let bin = "";
         new Uint8Array(z).forEach((b) => (bin += String.fromCharCode(b)));
-        doc.querySelector("#data").textContent = btoa(bin);
+        doc.querySelector("#data").textContent = "@@DATA@@";
         const a = document.createElement("a");
         a.href = URL.createObjectURL(
-          new Blob(["<!doctype html>" + head + doc.outerHTML], {
-            type: "text/html",
-          }),
+          new Blob(
+            [
+              await wrap(
+                JSON.parse(raw),
+                "<!doctype html>" + doc.outerHTML,
+                btoa(bin),
+              ),
+            ],
+            { type: "text/html" },
+          ),
         );
-        a.download = "gwent-replay-lite.html";
+        a.download = "gwent-replay-lite.gwedr.html";
         a.click();
       };
     }
@@ -1514,11 +2275,11 @@
     show(0);
   }
   const CSS =
-    "body{margin:0;background:#17130e;color:#f4e7c3;font:14px Georgia,serif}#game{position:relative;container-type:size;margin:auto;width:min(100vw,calc((100vh - 48px)*16/9));aspect-ratio:16/9;background:center/100% 100% no-repeat;overflow:hidden}:where(#game>div){font-size:1cqw}.hand{display:flex;align-items:center;gap:.25cqw}.hand .t{margin-right:.2cqw}#game>div{position:absolute;box-sizing:border-box}.z{display:flex;justify-content:center;gap:.15cqw}.c{flex:0 1 auto;height:100%;aspect-ratio:48/66;min-width:0;background-size:cover;position:relative;font-size:1cqw}.p{position:absolute;left:0;top:0;background:#000c;padding:0 .25cqw}.pfp{background-size:cover;border-radius:50%}.t{white-space:nowrap;overflow:hidden;font-weight:700;text-shadow:0 0 .3cqw #000}.mid{text-align:center}.gem{flex:none;width:2.11cqw;aspect-ratio:1;box-sizing:border-box;border-radius:50%;background:#0009;border:.15cqw solid #776}.gem.on{background:#c8352b}.score,.pile{display:flex;align-items:center;justify-content:center;text-align:center;white-space:pre-line}.score{background:#d9c089;color:#000;border-radius:50%;font-weight:700;font-size:1.3cqw}.pile{background:#0008}.veil{background:#9aa3adcc}.row-score.veil{background:#9aa3ad}.note{position:fixed;left:0;right:0;top:35%;z-index:20;display:flex;gap:12px;align-items:center;justify-content:center;padding:14px;background:#000d;white-space:pre-line;text-align:center;font-size:clamp(13px,3.6vmin,18px);box-sizing:border-box;max-height:60vh;overflow:hidden}.ico{width:64px;height:64px;flex:none;background:center/contain no-repeat}.final{left:25%;right:25%;top:30%;z-index:10;white-space:pre-line;text-align:center;font-size:clamp(10px,2.2cqw,20px);padding:min(12px,1.2cqw);background:#000d;border:2px solid #6f5830}.card{position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,90vw);max-height:85vh;overflow:auto;padding:14px;background:#2d2418;border:2px solid #6f5830;white-space:pre-line;text-align:center}.x{position:sticky;top:0;float:right;width:36px;height:36px;margin:-6px -6px 0 0;border:2px solid #6f5830;border-radius:50%;background:#17130e;color:#f4e7c3;font-size:18px;cursor:pointer;z-index:1}.art{width:140px;height:190px;margin:auto;background:center/contain no-repeat}.c{cursor:pointer}.fx{position:absolute;inset:0;background:center/contain no-repeat;z-index:5}nav{position:sticky;bottom:0;display:flex;gap:8px;padding:8px;background:#2d2418}#seek{flex:1}";
+    "body{margin:0;overflow-x:hidden;background:#17130e;color:#f4e7c3;font:14px Georgia,serif}#game{position:relative;container-type:size;margin:auto;width:min(100%,calc((100vh - var(--navh,48px))*16/9));width:min(100%,calc((100dvh - var(--navh,48px))*16/9));aspect-ratio:16/9;background:center/100% 100% no-repeat;overflow:hidden}:where(#game>div){font-size:1cqw}.hand{display:flex;align-items:center;gap:.25cqw}.hand .t{margin-right:.2cqw}#game>div{position:absolute;box-sizing:border-box}.z{display:flex;justify-content:center;gap:.15cqw}.c{flex:0 1 auto;height:100%;aspect-ratio:48/66;min-width:0;background-size:cover;position:relative;font-size:1cqw}.p{position:absolute;left:0;top:0;background:#000c;padding:0 .25cqw}.pot{display:flex;flex-direction:column;justify-content:flex-end;gap:.1cqw}.pb{font-size:.85cqw;line-height:1.2;background:#2b4a22cc;color:#eaf5d8;border:.1cqw solid #6f9b4a;border-radius:.4cqw;padding:0 .4cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card.gv{width:min(560px,94vw)}.gg{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-top:8px;text-align:left}.gv .c{height:auto;width:100%;font-size:12px}.gv .p{font-size:12px}.gv .hs{font-size:11px}.p.up{color:#e0a800}.p.dn{color:#ff5a4d}.c.hero{box-shadow:inset 0 0 0 .2cqw #e9b949}.hs{position:absolute;right:0;top:0;background:#000c;color:#e9b949;padding:0 .2cqw;font-size:.9cqw;line-height:1.2}.dl{position:absolute;left:0;bottom:0;background:#000d;padding:0 .25cqw;font-weight:700;font-size:1cqw;pointer-events:none}.dl.up{color:#6fdc6f}.dl.dn{color:#ff5a4d}.pfp{background-size:cover;border-radius:50%}.sh{background-size:contain;background-repeat:no-repeat;background-position:center;filter:drop-shadow(0 0 .2cqw #000)}.fn{font-size:.95cqw;font-weight:400;color:#d9c089}.t{white-space:nowrap;overflow:hidden;font-weight:700;text-shadow:0 0 .3cqw #000}.mid{text-align:center}.gem{flex:none;width:2.11cqw;aspect-ratio:1;box-sizing:border-box;border-radius:50%;background:#0009;border:.15cqw solid #776}.gem.on{background:#c8352b}.score,.pile{display:flex;align-items:center;justify-content:center;text-align:center;white-space:pre-line}.score{background:#d9c089;color:#000;border-radius:50%;font-weight:700;font-size:1.3cqw}.pile{background:#0008}.veil{background:#9aa3adcc}.row-score.veil{background:#9aa3ad}.note{position:fixed;left:0;right:0;top:35%;z-index:20;display:flex;gap:12px;align-items:center;justify-content:center;padding:14px;background:#000d;white-space:pre-line;text-align:center;font-size:clamp(13px,3.6vmin,18px);box-sizing:border-box;max-height:60vh;overflow:hidden}.ico{width:64px;height:64px;flex:none;background:center/contain no-repeat}.final{left:25%;right:25%;top:30%;z-index:10;white-space:pre-line;text-align:center;font-size:clamp(10px,2.2cqw,20px);padding:min(12px,1.2cqw);background:#000d;border:2px solid #6f5830}.card{position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,90vw);max-height:85vh;overflow:auto;padding:14px;background:#2d2418;border:2px solid #6f5830;white-space:pre-line;text-align:center}.x{position:sticky;top:0;float:right;width:36px;height:36px;margin:-6px -6px 0 0;border:2px solid #6f5830;border-radius:50%;background:#17130e;color:#f4e7c3;font-size:18px;cursor:pointer;z-index:1}.art{width:140px;height:190px;margin:auto;background:center/contain no-repeat}.c{cursor:pointer}.fx{position:absolute;inset:0;background:center/contain no-repeat;z-index:5}nav{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));padding-left:calc(8px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px));background:#2d2418;box-sizing:border-box;width:100%}nav button,nav select{min-height:34px;touch-action:manipulation}#seek{flex:1 1 120px;min-width:80px}html{-webkit-text-size-adjust:100%;overflow-x:hidden}";
   const CUT_CSS =
-    "body{display:flex;flex-direction:column;justify-content:center;min-height:100vh;min-height:100dvh}#game{flex:none}nav{background:rgba(23,19,14,.8)}#cut>div{position:fixed;z-index:-1;background-repeat:no-repeat}#cut.dim>div{filter:brightness(.45) saturate(.9)}.used{filter:grayscale(1) brightness(.6)}#lead{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none;z-index:20;box-sizing:border-box;padding:2vh 4vw;text-align:center;font-size:clamp(14px,4vmin,20px);text-shadow:0 0 6px #000}#lead .art{flex:none;margin:0;width:auto;height:min(60vh,110vw);aspect-ratio:48/66;background:center/contain no-repeat}.nm{margin:10px 0 6px;padding-bottom:6px;border-bottom:1px solid #6f5830;color:#e9b949;font-size:22px;font-weight:700;letter-spacing:.02em}.sub{margin-bottom:8px;color:#c9b88f;font-style:italic}.bucket{background:center/cover no-repeat}#game>.wx{z-index:2;pointer-events:none;background:bottom/cover no-repeat}";
-  const page = (data, icon) =>
-    `<!doctype html><html><head><meta charset="utf-8"><link rel="icon" href="${icon}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gwent replay</title><style>meta-gwenting{display:none}${CSS}${CUT_CSS}</style></head><body><div id="game"></div><nav><button id="prev">Back</button><button id="play">Play</button><button id="next">Next</button><input id="seek" type="range" min="0"><span id="pos"></span><select id="speed"><option value="1">1x</option><option value="2">2x</option><option value="4">4x</option></select><select id="lang"></select><button id="music" title="Music" hidden>♪</button><span id="res"></span><button id="lite" hidden>Save lite copy</button></nav><script type="text/plain" id="data">${data}<\/script><script>(${player})(document.getElementById("data").textContent)<\/script></body></html>`;
+    "body{display:flex;flex-direction:column;justify-content:center;min-height:100vh;min-height:100dvh;width:100%}#game{flex:none}nav{background:rgba(23,19,14,.8)}#cut>div{position:fixed;z-index:-1;background-repeat:no-repeat}#cut.dim>div{filter:brightness(.45) saturate(.9)}.used{filter:grayscale(1) brightness(.6)}#lead{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none;z-index:20;box-sizing:border-box;padding:2vh 4vw;text-align:center;font-size:clamp(14px,4vmin,20px);text-shadow:0 0 6px #000}#lead .art{flex:none;margin:0;width:auto;height:min(60vh,110vw);aspect-ratio:48/66;background:center/contain no-repeat}.nm{margin:10px 0 6px;padding-bottom:6px;border-bottom:1px solid #6f5830;color:#e9b949;font-size:22px;font-weight:700;letter-spacing:.02em}.sub{margin-bottom:8px;color:#c9b88f;font-style:italic}.bucket{background:center/cover no-repeat}#logbtn{position:fixed;z-index:40;top:calc(6px + env(safe-area-inset-top,0px));right:calc(6px + env(safe-area-inset-right,0px));min-height:34px;padding:4px 10px;border:2px solid #6f5830;border-radius:6px;background:#17130ecc;color:#f4e7c3;font:600 13px Georgia,serif;cursor:pointer;touch-action:manipulation}#logp{position:fixed;z-index:39;top:calc(46px + env(safe-area-inset-top,0px));right:calc(6px + env(safe-area-inset-right,0px));width:min(340px,calc(100vw - 12px));max-height:min(55vh,calc(100dvh - 120px));overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;padding:4px;background:#17130ee6;border:2px solid #6f5830;border-radius:6px;font:13px/1.3 Georgia,serif}#logp[hidden]{display:none}.lg{padding:5px 6px;border-bottom:1px solid #3a2f1e;cursor:pointer}.lg:last-child{border-bottom:0}.lgn{color:#e9b949;font-style:italic}.lgc{background:#4a3a1c}#game>.wx{z-index:2;pointer-events:none;background:bottom/cover no-repeat}";
+  const page = (data, icon, title = "Gwent replay") =>
+    `<!doctype html><html><head><meta charset="utf-8"><link rel="icon" type="image/png" href="${icon}"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${title}</title><style>meta-gwenting{display:none}#ld{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#17130e;color:#f4e7c3;font:16px Georgia,serif}#ld i{width:46px;height:46px;border:4px solid #6f5830;border-top-color:#e9b949;border-radius:50%;animation:ld 1s linear infinite}@keyframes ld{to{transform:rotate(360deg)}}${CSS}${CUT_CSS}</style></head><body><div id="ld"><i></i><span>Loading replay...</span></div><div id="game"></div><nav><button id="prev">Back</button><button id="play">Play</button><button id="next">Next</button><input id="seek" type="range" min="0"><span id="pos"></span><select id="speed"><option value="1">1x</option><option value="2">2x</option><option value="4">4x</option></select><select id="lang"></select><button id="music" title="Music" hidden>♪</button><button id="logdl">⬇ Save log (.txt)</button><span id="res"></span><button id="lite" hidden>Save lite copy</button></nav><button id="logbtn">☰ Log</button><div id="logp" hidden></div><script type="text/plain" id="data">${data}<\/script><script>(${player})(document.getElementById("data").textContent,${wrap}).finally(()=>document.getElementById("ld")?.remove())<\/script></body></html>`;
 
   async function download(full, progress = () => {}, n = 0) {
     const r = await load(n);
@@ -1526,7 +2287,7 @@
     const { html, failed } = await build(r, full, progress);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-    a.download = `gwent-replay-${new Date(r.start).toISOString().slice(0, 16).replace(/:/g, "-")}-${full ? "full" : "lite"}.html`;
+    a.download = fname(r, full ? "full" : "lite");
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     return failed
@@ -1656,7 +2417,7 @@
         let text = tt("last_saved");
         if (m) {
           const time = `${Math.floor(m.ms / 60000)}:${String(Math.floor(m.ms / 1000) % 60).padStart(2, "0")}`;
-          text = `${(m.players || []).join(" vs ")}\n${m.score} | ${tt(m.reason)} | ${time}\n${new Date(m.end).toLocaleString()} | ${tt(m.server.type)}`;
+          text = `${(m.players || []).map(pnGame).join(" vs ")}\n${m.score} | ${tt(m.reason)} | ${time}\n${new Date(m.end).toLocaleString()} | ${tt(m.server.type)}`;
         }
         choice(
           list,

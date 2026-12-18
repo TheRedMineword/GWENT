@@ -606,6 +606,7 @@ function silent_cancelSession() {
 }
 function reset_menu() {
   amReady = false;
+  twoPlayersConnected = false;
   opponentReady = false;
   document.getElementById("session-start-control").classList.add("hidden");
 
