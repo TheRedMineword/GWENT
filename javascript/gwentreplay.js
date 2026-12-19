@@ -521,10 +521,10 @@
       if (rec) rec.sha = sha;
     });
   }
-  const myPfp = (r) => {
+  const myPfp = (r, who = "me") => {
     try {
       const st = [...r.events].reverse().find((e) => e.k === "state");
-      const key = st?.s?.me?.pfp?.[0];
+      const key = st?.s?.[who]?.pfp?.[0];
       const url = Object.entries(r.keys).find(([, k]) => k === key)?.[0];
       if (!url || /^(blob:|data:)/.test(url)) return null;
       const id = decodeURIComponent(
@@ -624,8 +624,31 @@
   }
 
   const clone = (v) => get(() => JSON.parse(JSON.stringify(v)), {});
+  const boardList = () => {
+    const g = get(() => the_image_json, null);
+    if (!g) return null;
+    const one = (e) =>
+      e && typeof e === "object"
+        ? {
+            _animate: e._animate ?? null,
+            deck: typeof e.deck === "string" ? e.deck : null,
+            start: typeof e.start === "string" ? e.start : null,
+            board: typeof e.board === "string" ? e.board : null,
+          }
+        : null;
+    const out = {};
+    for (const [n, e] of [
+      ...Object.entries(g.images || {}),
+      ["__fallback__", g.fallback],
+    ]) {
+      const x = one(e);
+      if (x && (x.deck || x.start || x.board)) out[n] = x;
+    }
+    return out;
+  };
   const gameLang = () => get(() => lang, "en");
   function bundle(r) {
+    r.boards = boardList();
     const cardsUsed = Object.values(r.info).map((i) => i.card);
     const files = [
       ...new Set(cardsUsed.map((c) => String(c.filename).split("?")[0])),
@@ -749,18 +772,57 @@
             me: prev.me.total,
             op: prev.op.total,
             winner: lostMe && lostOp ? "draw" : lostMe ? "op" : "me",
+            winnerName:
+              lostMe && lostOp
+                ? "Draw"
+                : pnGame(r.meta?.players?.[lostMe ? 1 : 0] ?? ""),
           });
       }
       prev = s;
     }
     const last = prev;
+    const urlOf = (k) => {
+      const u = Object.entries(r.keys || {}).find(([, x]) => x === k)?.[0];
+      return u && !isLocal(u) ? u : null;
+    };
+    const idFrom = (u) =>
+      u
+        ? decodeURIComponent(
+            u
+              .split(/[?#]/)[0]
+              .split("/")
+              .pop()
+              .replace(/\.[^.]*$/, ""),
+          )
+        : null;
+    const theme = [...r.events]
+      .reverse()
+      .find((e) => e.k === "theme" && e.key === "board");
+    const boardPath = urlOf(theme ? theme.a : last?.board?.[0]);
+    const allBoards = r.boards || boardList() || {};
+    const boardName =
+      boardPath &&
+      Object.keys(allBoards).find((n) => allBoards[n].board === boardPath);
+    const board = {
+      id:
+        boardName ||
+        (allBoards.__fallback__ ? "__fallback__" : idFrom(boardPath)),
+      path: boardPath,
+      cut: {
+        a: urlOf(last?.cut?.a?.[0]),
+        b: urlOf(last?.cut?.b?.[0]),
+      },
+      all: allBoards,
+    };
     const wins = (w) => rounds.filter((x) => x.winner === w).length;
     const side = (id) => ({
       faction: last?.[id]?.faction ?? null,
       leader: last?.[id]?.leader?.[4] ?? null,
       roundsWon: wins(id),
       peakTotal: peak[id],
+      name: r.meta?.players?.[id === "me" ? 0 : 1] ?? null,
       passes: passes[id],
+      pfp: myPfp(r, id),
     });
     return {
       winner:
@@ -770,6 +832,7 @@
             ? "me"
             : "op",
       rounds,
+      board,
       me: side("me"),
       op: side("op"),
       states: states.length,
@@ -845,6 +908,35 @@
   const parallel = () => {
     const c = navigator.connection;
     return c && (c.saveData || c.effectiveType !== "4g") ? 2 : 4;
+  };
+  const stringsFor = (r) => {
+    const states = r.events.filter((e) => e.k === "state"),
+      last = states[states.length - 1]?.s;
+    const files = ["me", "op"]
+      .map((w) => r.info?.[last?.[w]?.leader?.[5]]?.card?.filename)
+      .filter(Boolean);
+    const out = {};
+    for (const [l, t] of Object.entries(r.i18n || {}).filter(
+      ([l]) => l === "en",
+    ))
+      out[l] = {
+        factions: Object.fromEntries(
+          Object.entries(t.factions || {}).map(([k, v]) => [
+            k,
+            { name: v?.name },
+          ]),
+        ),
+        ui: {
+          replay: { ...REPORT_STR, ...(t.ui?.replay || {}) },
+          elem: { definesJS: { players: t.ui?.elem?.definesJS?.players } },
+        },
+        card: Object.fromEntries(
+          files
+            .map((f) => [f, t.card?.[f] ?? t.card?.[f.split("?")[0]]])
+            .filter(([, v]) => v !== undefined),
+        ),
+      };
+    return out;
   };
   async function build(r, full, progress) {
     const assets = {},
@@ -922,6 +1014,11 @@
       ...r.meta,
       report: rep,
     };
+    try {
+      meta.env_vars = { STRNG: stringsFor(r) };
+    } catch (e) {
+      console.warn("[replay] strings", e);
+    }
     const esc = (t) =>
       String(t).replace(/[&<>"]/g, (c) => "&#" + c.charCodeAt(0) + ";");
     const title = esc(
