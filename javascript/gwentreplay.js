@@ -2330,12 +2330,31 @@
       $("lite").onclick = async () => {
         const d = { ...D, assets: { ...D.assets, ...D.src }, src: {} };
         const doc = document.documentElement.cloneNode(true);
-        doc.querySelector("#game").replaceChildren();
+        // The live DOM carries inline data: URIs (board in #game, #cut halves,
+        // leader art...). Reset everything the player rebuilds on load, or
+        // they get baked into the shell and the lite copy grows instead of shrinking.
+        const game = doc.querySelector("#game");
+        game.replaceChildren();
+        game.removeAttribute("style");
+        doc.querySelectorAll("#cut,#lead").forEach((n) => n.remove());
+        const logp = doc.querySelector("#logp");
+        if (logp) {
+          logp.replaceChildren();
+          logp.hidden = true;
+        }
+        doc.removeAttribute("style");
+        doc.querySelectorAll("[style]").forEach((n) => {
+          if (/(data|blob):/i.test(n.getAttribute("style")))
+            n.removeAttribute("style");
+        });
         const tag = doc.querySelector("meta-gwenting");
-        const raw = (tag?.textContent || "{}").replace(
-          '"type":"heavy"',
-          '"type":"light"',
-        );
+        let metaObj = {};
+        try {
+          metaObj = JSON.parse(tag?.textContent || "{}");
+        } catch (e) {}
+        metaObj.type = "light";
+        if (metaObj.report) metaObj.report.embedded = false;
+        const raw = JSON.stringify(metaObj);
         if (tag) tag.textContent = raw;
         doc.querySelector("#lite").hidden = true;
         const z = await new Response(
