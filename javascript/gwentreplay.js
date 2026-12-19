@@ -916,9 +916,9 @@
       .map((w) => r.info?.[last?.[w]?.leader?.[5]]?.card?.filename)
       .filter(Boolean);
     const out = {};
-    for (const [l, t] of Object.entries(r.i18n || {}).filter(
-      ([l]) => l === "en",
-    ))
+    const all = r.i18n || {};
+    const srcLang = all.en ? "en" : all[r.lang] ? r.lang : Object.keys(all)[0];
+    for (const [l, t] of srcLang ? [["en", all[srcLang]]] : [])
       out[l] = {
         factions: Object.fromEntries(
           Object.entries(t.factions || {}).map(([k, v]) => [
