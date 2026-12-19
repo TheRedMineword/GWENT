@@ -867,7 +867,7 @@
       "const J=JSON.parse(t);" +
       "const u=async x=>new Response(new Blob([Uint8Array.from(atob(x),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text();" +
       "say('Unpacking player...');" +
-      "const h=(await u(J.shell)).split('@@DATA@@').join(J.data);" +
+      "const h=(await u(J.shell)).split('@@DA'+'TA@@').join(J.data);" +
       "say('Starting...');" +
       "document.open();document.write(h);document.close()" +
       "}catch(e){L.firstChild.style.display='none';say('Could not open this replay: '+(e&&e.message||e))}})";
@@ -2364,7 +2364,7 @@
         ).arrayBuffer();
         let bin = "";
         new Uint8Array(z).forEach((b) => (bin += String.fromCharCode(b)));
-        doc.querySelector("#data").textContent = "@@DATA@@";
+        doc.querySelector("#data").textContent = "@@DA" + "TA@@";
         const a = document.createElement("a");
         a.href = URL.createObjectURL(
           new Blob(
