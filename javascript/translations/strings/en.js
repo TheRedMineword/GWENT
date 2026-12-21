@@ -779,6 +779,11 @@ styleguide: "Days of Style Guide", // Don't translate this
   ui: {
     replay: {
       "back": "Back",
+      "charge": "Charge",
+      "ability_used": "Ability used!",
+      "turn_skipped": "Turn skip!",
+      "fate_roll": "Fate roll!",
+      "shield_used": "Shield used!",
       "play": "Play",
       "pause": "Pause",
       "next": "Next",
@@ -1514,13 +1519,13 @@ ui_error_strings: {
     "A background operation failed. The game may become unstable. Please send a report to help us fix the issue.",
   Fatal:
     "A critical error occurred and the game cannot continue properly. Please send a report to help us fix the issue.",
-  ask: "Would you like to send an error report? A screenshot, logs, and player data will be included.",
+  ask: "Would you like to send an error report? A screenshot, logs, replay and player data will be included.",
   btn_send: "Send Report",
   btn_reload: "Reload",
   btn_close: "Close",
   sending_title: "Sending Report",
   steps: {
-    screenshot: "Taking Screenshot",
+    screenshot: "Taking Screenshot & Replay",
     browser: "Checking Browser",
     logs: "Reading Logs",
     connect: "Connecting to Server",
@@ -1530,7 +1535,7 @@ ui_error_strings: {
   done: "Report sent. Thank you!",
   failed: "Failed to send report: ",
   minimal_note:
-    "If you close this window without sending a report, only the error message, where it happened in the code and your browser's capabilities are sent automatically (no logs, screenshot or player data).",
+    "If you close this window without sending a report, only the error message, where it happened in the code and your browser's capabilities are sent automatically (no logs, screenshot, replay or player data).",
   contact_title: "Send Report",
   contact_intro:
     "Optional: leave a way to reach you if we need more details. This is encrypted on the server and only developers can open it.",

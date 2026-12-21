@@ -401,6 +401,12 @@ function mount({ router, express, getClientIp, originMatches, intervals, env = p
         logs = b.logs?.attached ? logsFromBase64(b.logs.content) : null;
         if (logs) files.push({ name: "logs.txt", type: "text/plain", data: Buffer.from(logs.text) });
       }
+      if (!minimal) {
+        const html = b.replay?.content;
+        // ascii-only wrapper written by the game; Discord caps the total upload size
+        if (typeof html === "string" && html.startsWith('{"boot":"<scr') && html.length <= 6 * 1048576 && html.length + (img?.buf.length || 0) <= 9 * 1048576)
+          files.push({ name: "replay.gwedr.html", type: "text/html", data: Buffer.from(html) });
+      }
       if (!minimal && typeof b.player_message === "string") {
         playerSays = b.player_message.replace(/\r\n?/g, "\n").replace(/\u0000/g, "").trim().slice(0, 4000);
         if (playerSays) files.push({ name: "playersays.txt", type: "text/plain", data: Buffer.from(playerSays, "utf8") });

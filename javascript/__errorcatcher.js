@@ -1531,6 +1531,18 @@ textarea.__ec_in{resize:vertical;min-height:90px}
       const logs = readLogs(error);
       setStep("logs", logs.attached ? "done" : "fail");
 
+      // replay is optional: it must never block or fail the report
+      let replay = null;
+      try {
+        const html = await Promise.race([
+          window.GwentReplay?.reportFile?.(),
+          sleep(8000),
+        ]);
+        if (html && html.length <= 6 * 1048576) replay = { content: html };
+      } catch (e) {
+        orig.warn("[ErrorCatcher] replay not attached", e);
+      }
+
       // 4. ask the server where to send the report
       setStep("connect", "active");
       let url;
@@ -1563,6 +1575,7 @@ textarea.__ec_in{resize:vertical;min-height:90px}
           ), // -> playersays.txt on discord
           logs,
           screenshot,
+          replay,
           error,
           player_data,
           browser: env

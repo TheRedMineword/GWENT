@@ -301,6 +301,12 @@
       graveCards: get(() => cards(p.grave.cards), []),
       leader: get(() => card(p.leader)),
       used: get(() => !p.leaderAvailable, false),
+      ability: get(() => {
+        const a = ability_data[id];
+        return a.enabled
+          ? { type: a.type, current: a.current, max: a.max }
+          : null;
+      }),
       hand: showHand ? cards(hand) : hand.length,
     };
   }
@@ -415,6 +421,46 @@
     }
     return animate.call(this, name, ...a);
   };
+  const animate2 = Card.prototype.animate2;
+  if (animate2)
+    Card.prototype.animate2 = function (name, ...a) {
+      try {
+        if (rec && !fog()) {
+          tick();
+          const u = String(iconURL("anim_" + name));
+          log("anim", {
+            id: idOf(this),
+            a: asset(/url\([\"']?(.*?)[\"']?\)/.exec(u)?.[1] || u),
+            grow: true,
+          });
+        }
+      } catch (e) {
+        console.warn("[replay]", e);
+      }
+      return animate2.call(this, name, ...a);
+    };
+  let d20Hooked = false;
+  function hookD20() {
+    const orig = window.displayD20Roll;
+    if (d20Hooked || typeof orig !== "function") return;
+    d20Hooked = true;
+    window.displayD20Roll = function (roll, opts, ...a) {
+      try {
+        if (rec) {
+          tick();
+          log("d20", {
+            roll,
+            op:
+              opts?.title ===
+              get(() => getTranslation("ability_counter.d20.roll.name_sideB")),
+          });
+        }
+      } catch (e) {
+        console.warn("[replay]", e);
+      }
+      return orig.call(this, roll, opts, ...a);
+    };
+  }
   const setImage = window.set_new_image;
   window.set_new_image = function (key, path, ...a) {
     const out = setImage.call(this, key, path, ...a);
@@ -485,6 +531,7 @@
   }
 
   function start() {
+    hookD20();
     if (rec?.rematch) {
       rec.rematch = false;
       log("rematch", {});
@@ -539,10 +586,8 @@
       return null;
     }
   };
-  async function end(reason) {
-    if (!rec) return;
-    tick();
-    const meta = {
+  function metaFor(reason) {
+    return {
       end: Date.now(),
       ms: Date.now() - rec.start,
       reason,
@@ -557,6 +602,11 @@
       ),
       pfp: myPfp(rec),
     };
+  }
+  async function end(reason) {
+    if (!rec) return;
+    tick();
+    const meta = metaFor(reason);
     rec.meta = meta;
     watcher?.disconnect();
     notifWatcher?.disconnect();
@@ -664,6 +714,7 @@
         card_info: t.card_info,
         factions: t.factions,
         ability: t.ability,
+        ability_counter: t.ability_counter,
         potions: t.potions,
         ui: {
           notif: t.ui?.notif,
@@ -1101,10 +1152,10 @@
       if (!href) draw(null);
     })();
     const UI = {
-      en: "Back|Play|Pause|Next|Save lite copy|Opponent hand|Weather|Hand|Bucket|score|lives|deck|grave|passed|Unknown|Victory|Defeat|Draw|Unfinished|Won by surrender|Lost by surrender|Opponent disconnected|Power|base|Row|Abilities|Official config|Custom server config|Dev environment|Close",
+      en: "Back|Play|Pause|Next|Save lite copy|Opponent hand|Weather|Hand|Bucket|score|lives|deck|grave|passed|Unknown|Victory|Defeat|Draw|Unfinished|Won by surrender|Lost by surrender|Opponent disconnected|Power|base|Row|Abilities|Official config|Custom server config|Dev environment|Close|Charge|Ability used!|Turn skip!|Fate roll!|Shield used!",
     };
     const KEYS =
-      "back|play|pause|next|lite|ophand|weather|hand|bucket|score|lives|deck|grave|passed|unknown|victory|defeat|draw|unfinished|won by surrender|lost by surrender|opponent disconnected|power|base|row|abilities|official|custom|dev|close".split(
+      "back|play|pause|next|lite|ophand|weather|hand|bucket|score|lives|deck|grave|passed|unknown|victory|defeat|draw|unfinished|won by surrender|lost by surrender|opponent disconnected|power|base|row|abilities|official|custom|dev|close|charge|ability used|turn skipped|fate roll|shield used".split(
         "|",
       );
     const $ = (id) => document.getElementById(id);
@@ -1215,6 +1266,71 @@
       return d;
     };
     const ROW_Y = [1.18, 13.5, 25.82, 39.78, 52.1, 64.42];
+    function counterEl(a, y, who) {
+      const d = box(
+        "score",
+        [3.4, y + 2.5, 2.81, 5],
+        String(Math.floor(a.current)),
+      );
+      const desc = plain(tr(`ability.${a.type}.description`));
+      d.title = `${T("charge")}: ${a.current}/${a.max}${desc ? "\n" + desc : ""}`;
+      d.style.cssText += `;cursor:pointer;border:.2cqw solid #6f5830;background:conic-gradient(#e9b949 ${(a.current / a.max) * 360 || 0}deg,#d9c08966 0)`;
+      d.dataset.ab = who;
+      d.onclick = () => {
+        $("card")?.remove();
+        const c = el("card", d.title);
+        c.id = "card";
+        c.onclick = () => c.remove();
+        document.body.append(c);
+      };
+      return d;
+    }
+    // a drop in charge between two states means the ability was used
+    function abilityFx() {
+      const speed = +$("speed").value;
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      for (const who of ["me", "op"]) {
+        const a = states[i - 1]?.s[who]?.ability,
+          b = states[i]?.s[who]?.ability;
+        if (!a || !b || a.type !== b.type || b.current >= a.current) continue;
+        const c = document.querySelector(`#game [data-ab="${who}"]`);
+        if (!c) continue;
+        const shield = b.type.startsWith("scorchstopper"),
+          color = shield ? "#6fc3ff" : "#ffcc33";
+        if (!still)
+          c.animate(
+            [
+              { transform: "scale(1)", boxShadow: `0 0 0 0 ${color}` },
+              {
+                transform: "scale(1.5)",
+                boxShadow: `0 0 2cqw .8cqw ${color}`,
+                offset: 0.25,
+              },
+              { transform: "scale(1)", boxShadow: "0 0 0 2.5cqw transparent" },
+            ],
+            { duration: 1200 / speed, easing: "ease-out" },
+          );
+        const key = shield
+          ? "shield used"
+          : b.type === "d20cloner"
+            ? "fate roll"
+            : b.type === "turn_skiper" || b.type === "keadwen_weather"
+              ? "turn skipped"
+              : "ability used";
+        const t = el("t", T(key));
+        t.style.cssText = `position:absolute;left:3%;top:${who === "me" ? 58 : 21}%;color:${color};font-size:1.6cqw;z-index:8;pointer-events:none`;
+        $("game").append(t);
+        t.animate(
+          [
+            { opacity: 0, transform: "translateY(60%)" },
+            { opacity: 1, transform: "none", offset: 0.2 },
+            { opacity: 1, transform: "none", offset: 0.8 },
+            { opacity: 0, transform: "translateY(-60%)" },
+          ],
+          NOTE / speed,
+        ).onfinish = () => t.remove();
+      }
+    }
     function side(p, me, fogged) {
       const f = box("pfp", [6.66, me ? 62.89 : 25.58, 5.14, 10]);
       f.style.backgroundImage = img(p.pfp);
@@ -1244,6 +1360,7 @@
           [22.23, me ? 65.53 : 28.22, 2.81, 5],
           String(fogged ? "?" : p.total),
         ),
+        ...(p.ability ? [counterEl(p.ability, y0, me ? "me" : "op")] : []),
         ...(p.passed
           ? [box("t mid", [0, me ? 59.3 : 37, 23.45, 2.8], T("passed"))]
           : []),
@@ -1273,7 +1390,7 @@
     let at = -1;
     D.events.forEach((e, n) => {
       if (e.k === "state") return void at++;
-      if (!["sound", "anim", "notif", "leader"].includes(e.k)) return;
+      if (!["sound", "anim", "notif", "leader", "d20"].includes(e.k)) return;
       let to = at;
       if (e.k === "sound") {
         const next = D.events
@@ -1469,6 +1586,7 @@
       $("seek").value = i;
       $("pos").textContent = `${i + 1}/${states.length}`;
       markChanges();
+      if (animated) abilityFx();
       renderLog();
     }
     function markChanges() {
@@ -2203,6 +2321,19 @@
         setTimeout(() => n.remove(), NOTE / speed);
         return;
       }
+      if (e.k === "d20") {
+        document.querySelectorAll(".note").forEach((x) => x.remove());
+        const t = (k) => plain(tr("ability_counter.d20.roll." + k)) || "";
+        const res =
+          e.roll === 1 ? 1 : e.roll === 20 ? 2 : e.roll % 2 === 0 ? 3 : 4;
+        const n = el(
+          "note",
+          `${t(e.op ? "name_sideB" : "name")}\n🎲 ${e.roll}\n${t("res" + res)}`,
+        );
+        document.body.append(n);
+        setTimeout(() => n.remove(), NOTE / speed);
+        return;
+      }
       if (e.k === "sound") return void playSound(e);
       const c = document.querySelector(`.c[data-id="${e.id}"]`);
       if (!c) return;
@@ -2234,6 +2365,12 @@
         if (e.k === "anim") later(moving, () => fire(e, speed));
       });
       if (now.some((e) => e.k === "anim")) end += 1600;
+      now
+        .filter((e) => e.k === "d20")
+        .forEach((e) => {
+          later(end, () => fire(e, speed));
+          end += NOTE;
+        });
       now
         .filter((e) => e.k === "leader")
         .forEach((e) => {
@@ -2409,6 +2546,35 @@
     return failed
       ? `${tt("saved")} ${tt("not_embedded")} ${failed}`
       : tt("saved");
+  }
+  // light replay for bug reports: the running match, or one that just ended
+  async function reportFile() {
+    let r;
+    if (rec) {
+      tick();
+      r = {
+        ...rec,
+        events: rec.events.slice(),
+        meta: metaFor("unfinished"),
+        result: "unfinished",
+      };
+      bundle(r);
+    } else {
+      await ready;
+      r = await load(0);
+      if (!r?.meta || Date.now() - r.meta.end > 15 * 60 * 1000) return null;
+    }
+    r.i18n = Object.fromEntries(
+      Object.entries(r.i18n || {}).filter(([l]) => l === "en" || l === r.lang),
+    );
+    // drop large embedded images (texture packs) to keep the upload small
+    r.assets = Object.fromEntries(
+      Object.entries(r.assets).map(([k, v]) => [
+        k,
+        /^data:/.test(v) && v.length > 100000 ? "" : v,
+      ]),
+    );
+    return (await build(r, false, () => {})).html;
   }
   async function exportJson(n = 0) {
     const r = await load(n);
@@ -2680,5 +2846,5 @@
     end("unfinished");
   });
 
-  window.GwentReplay = { start, end, log, open: dialog };
+  window.GwentReplay = { start, end, log, open: dialog, reportFile };
 })();

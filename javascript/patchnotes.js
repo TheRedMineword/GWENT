@@ -1314,6 +1314,11 @@ transition:.2s;
 transform:none;
 }
 
+.briefing-button:disabled{
+opacity:.5;
+cursor:not-allowed;
+}
+
 /* ---------- Inbox / deck ---------- */
 
 .patch-icon-wrap{
@@ -2517,6 +2522,40 @@ function wireBoxInteractions(overlay, data) {
   });
 }
 
+// <delay>5|Wait %s seconds to close</delay>
+// Locks the close button for that long. Used only when the box auto displays.
+// Resolves once unlocked (or once the box is gone).
+function pnApplyCloseDelay(overlay, data) {
+  const [, sec, label] =
+    /^\s*(\d+(?:\.\d+)?)\s*(?:\|([\s\S]*))?$/.exec(String(data.delay ?? "")) ||
+    [];
+  const seconds = Math.min(Number(sec) || 0, 600);
+  const button = overlay.querySelector(".briefing-button");
+  if (!seconds || !button) return Promise.resolve();
+
+  const name = button.textContent;
+  const template = label?.trim() || "%s";
+  const end = Date.now() + seconds * 1000;
+  button.disabled = true;
+
+  return new Promise((resolve) => {
+    let timer = 0;
+    const tick = () => {
+      const left = Math.ceil((end - Date.now()) / 1000);
+      if (left > 0 && button.isConnected) {
+        button.textContent = template.replaceAll("%s", left);
+        return;
+      }
+      clearInterval(timer);
+      button.textContent = name;
+      button.disabled = false;
+      resolve();
+    };
+    timer = setInterval(tick, 200);
+    tick();
+  });
+}
+
 function renderBox(overlay, entry, data) {
   openBoxEntry = entry;
 
@@ -2607,6 +2646,8 @@ async function presentEntry(entry, { fromAuto = false, rowEl = null } = {}) {
       );
     }
     renderBox(overlay, entry, data);
+    // seen only after the delay, so a reload can't skip it
+    if (fromAuto) await pnApplyCloseDelay(overlay, data);
 
     //   if (fromAuto) {
     markSeen(entry.id);
@@ -3537,6 +3578,7 @@ async function drainStreamQueue() {
       document.body.appendChild(overlay);
 
       renderBox(overlay, entry, data);
+      await pnApplyCloseDelay(overlay, data);
 
       markSeen(entry.id);
       renderDeck();

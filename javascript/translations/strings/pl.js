@@ -874,6 +874,11 @@ styleguide: "Days of Style Guide",
   ui: {
     replay: {
       "back": "Wstecz",
+      "charge": "Ładunek",
+      "ability_used": "Użyto zdolności!",
+      "turn_skipped": "Pominięcie tury!",
+      "fate_roll": "Rzut losu!",
+      "shield_used": "Użyto tarczy!",
       "play": "Odtwórcz",
       "pause": "Pauza",
       "next": "Dalej",
@@ -1626,13 +1631,13 @@ ui_error_strings: {
     "Operacja w tle zakończyła się niepowodzeniem. Gra może działać niestabilnie. Wyślij raport, aby pomóc nam go naprawić.",
   Fatal:
     "Wystąpił krytyczny błąd i gra nie może być dalej poprawnie kontynuowana. Prosimy o przesłanie zgłoszenia, aby pomóc nam rozwiązać ten problem.",
-  ask: "Czy chcesz wysłać raport o błędzie? Zostaną dołączone zrzut ekranu, logi i dane gracza.",
+  ask: "Czy chcesz wysłać raport o błędzie? Zostaną dołączone zrzut ekranu, powtórka, logi i dane gracza.",
   btn_send: "Wyślij raport",
   btn_reload: "Przeładuj",
   btn_close: "Zamknij",
   sending_title: "Wysyłanie raportu",
   steps: {
-    screenshot: "Robienie zrzutu ekranu",
+    screenshot: "Robienie zrzutu ekranu & powtórki",
     browser: "Sprawdzanie przeglądarki",
     logs: "Odczyt logów",
     connect: "Łączenie z serwerem",
@@ -1642,7 +1647,7 @@ ui_error_strings: {
   done: "Raport wysłany. Dziękujemy!",
   failed: "Nie udało się wysłać raportu: ",
   minimal_note:
-    "Jeśli zamkniesz to okno bez wysyłania raportu, automatycznie zostaną wysłane tylko komunikat błędu, miejsce jego wystąpienia w kodzie oraz możliwości Twojej przeglądarki (bez logów, zrzutu ekranu i danych gracza).",
+    "Jeśli zamkniesz to okno bez wysyłania raportu, automatycznie zostaną wysłane tylko komunikat błędu, miejsce jego wystąpienia w kodzie oraz możliwości Twojej przeglądarki (bez logów, zrzutu ekranu, powtórki i danych gracza).",
   contact_title: "Wyślij raport",
   contact_intro:
     "Opcjonalnie: zostaw sposób kontaktu na wypadek, gdybyśmy potrzebowali więcej szczegółów. Dane są szyfrowane na serwerze i tylko twórcy mogą je otworzyć.",
