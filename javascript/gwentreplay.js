@@ -528,7 +528,7 @@
   window.tocar = function (name, stopMusic, volume = 1) {
     const out = sfx.call(this, name, stopMusic, volume);
     try {
-      if (rec && out !== false && name) {
+      if (rec && out !== false && name && !name.startsWith("tf2/msg/")) {
         const path = "sfx/" + name + ".mp3";
         const src =
           get(() => getTexturePackBlob(path)) ||

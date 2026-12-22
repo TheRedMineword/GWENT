@@ -995,7 +995,8 @@ styleguide: "Days of Style Guide",
     elem: {
       iceshock: "Wybierz kartę",
       initial_redraw: {
-        "txt": "Wybierz do %s kart do przelosowania."
+        "txt": "Wybierz do %s kart do przelosowania.",
+        "wait": "Oczekiwanie na przeciwnika…",
       },
       definesJS: {
         players: {

@@ -900,7 +900,8 @@ styleguide: "Days of Style Guide", // Don't translate this
     elem: {
       iceshock: "Pick a card to target",
       "initial_redraw": {
-        "txt": "Choose up to %s cards to redraw."
+        "txt": "Choose up to %s cards to redraw.",
+        "wait": "Waiting for your opponent…",
       },
       definesJS: {
         players: {

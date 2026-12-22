@@ -1179,6 +1179,7 @@ socket.onmessage = async (event) => {
     // Opponent has left and the session is no longer ready
     case "sessionUnready":
       SecretSanta.cancel();
+      RedrawWaiting.hide();
       opponentReady = false;
       players.op = getTranslation("ui.elem.definesJS.players.op");
       // btnCancelElem.classList.remove("hidden");
@@ -1405,6 +1406,7 @@ socket.onmessage = async (event) => {
       console.log("---------------------");
       console.log("Match start");
 
+      RedrawWaiting.hide();
       game.startRound();
       tocar("game_start", false);
       break;
@@ -1720,6 +1722,45 @@ function fillCardElements(cards, player) {
   }
   return cards;
 }
+
+const RedrawWaiting = {
+  show() {
+    this.hide();
+    if (!document.getElementById("redraw-wait-style")) {
+      const st = document.createElement("style");
+      st.id = "redraw-wait-style";
+      st.textContent =
+        "#redraw-wait{position:fixed;inset:0;z-index:1900;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;pointer-events:none;background:rgba(0,0,0,.4)}" +
+        "#redraw-wait .rw-cards{position:relative;width:9vh;height:14vh}" +
+        "#redraw-wait .rw-card{position:absolute;inset:0;background:center/cover;border-radius:.6vh;box-shadow:0 0 1.5vh #000;animation:rw-loop 2.4s ease-in-out infinite}" +
+        "#redraw-wait p{margin:0;color:#f0d28c;font-size:max(16px,2.4vh);text-align:center;text-shadow:0 0 8px #000}" +
+        "@keyframes rw-loop{0%,100%{transform:translateX(0) rotate(0);z-index:3}33%{transform:translateX(75%) rotate(12deg);z-index:1}66%{transform:translateX(-75%) rotate(-12deg);z-index:2}}" +
+        "@media (prefers-reduced-motion:reduce){#redraw-wait .rw-card{animation:none}}";
+      document.head.appendChild(st);
+    }
+    const box = document.createElement("div");
+    box.id = "redraw-wait";
+    const cards = document.createElement("div");
+    cards.className = "rw-cards";
+    for (let i = 0; i < 3; i++) {
+      const card = document.createElement("div");
+      card.className = "rw-card";
+      card.style.backgroundImage = iconURL(
+        "deck_back_" + player_me.deck.faction,
+        "jpg",
+      );
+      card.style.animationDelay = `${-0.8 * i}s`;
+      cards.appendChild(card);
+    }
+    const text = document.createElement("p");
+    text.textContent = getTranslation("ui.elem.initial_redraw.wait");
+    box.append(cards, text);
+    document.body.appendChild(box);
+  },
+  hide() {
+    document.getElementById("redraw-wait")?.remove();
+  },
+};
 
 const SecretSanta = {
   meAgreed: false,
@@ -4397,6 +4438,7 @@ class Game {
 
   // Initializes player abilities, hands and waits for cointoss
   async startGame() {
+    RedrawWaiting.hide();
     player_ssettings_allow(false, true, true);
     await game.reset();
     var btn = document.getElementById("session-start-control");
@@ -4857,10 +4899,13 @@ class Game {
         deck: removeCircularReferences(player_me.deck.cards),
       }),
     );
+    // hidden again by the server's "start" message
+    RedrawWaiting.show();
   }
 
   // Initiates a new round of the game
   async startRound() {
+    RedrawWaiting.hide();
     console.log(
       this.usebucket && this.roundCount > 0,
       "SHARE BUCKET",
