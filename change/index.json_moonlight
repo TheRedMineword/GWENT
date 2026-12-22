@@ -37,7 +37,7 @@
       "enabled": true,
       "appear_hours_before": 48,
       "visible_hours_after": 30,
-      "icon": "moonstar",
+      "icon": "moonstars",
       "weight": 10,
       "showCountdown": true,
       "title": "Full Moon coming",

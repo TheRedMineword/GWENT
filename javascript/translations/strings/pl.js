@@ -953,6 +953,8 @@ styleguide: "Days of Style Guide",
       "log_potion_on": "{t} zaczął(-ęła) działać: {p}",
       "log_potion_off": "{t} przestał(-ęła) działać: {p}",
       "log_download": "Zapisz log (.txt)",
+      "log_starts": "Zaczyna: {p}",
+      "log_rigged": "Scoia'tael oszukali monetę",
       "grave_title": "Cmentarz: {p}",
       "grave_empty": "Pusto.",
       "grave_unknown": "Lista kart nie została nagrana w tym powtórzeniu (kart: {n})."
@@ -1120,6 +1122,17 @@ styleguide: "Days of Style Guide",
       "rd": "",
       "th": ""
     }
+    },
+    secret_santa: {
+      title: "Tajemniczy Mikołaj",
+      choose: "Wybierz karty dla przeciwnika: %s",
+      send: "Wyślij prezenty",
+      time: "Pozostało: %s s",
+      waiting: "Czekamy na prezenty od przeciwnika…",
+      received: "Twoje prezenty są już w ręce",
+      nothing: "Tym razem nie dotarły żadne prezenty :(",
+      replay_received: "Otrzymane",
+      replay_sent: "Podarowane",
     },
     notif: {
       "nilfgaard-wins-draws": "Nilfgaard wygrywa remisy",

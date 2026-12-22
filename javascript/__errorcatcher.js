@@ -235,7 +235,9 @@ const ERRORS_KEY = "game_errors";
       severeOpTurnMs: 20000, // crashed on my turn, now "opponent's turn", I sent nothing
       // optional extra () => true while something legit is open (no fire)
       isBusy() {
-        return !!document.querySelector("#pick-board-tint, .briefing-overlay");
+        return !!document.querySelector(
+          "#pick-board-tint, .briefing-overlay, .santa-overlay",
+        );
       },
       inGame: () => typeof gameInProgress !== "undefined" && !!gameInProgress,
     },

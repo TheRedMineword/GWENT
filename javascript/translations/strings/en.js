@@ -858,6 +858,8 @@ styleguide: "Days of Style Guide", // Don't translate this
       "log_potion_on": "{t} became active for {p}",
       "log_potion_off": "{t} ended for {p}",
       "log_download": "Save log (.txt)",
+      "log_starts": "{p} starts",
+      "log_rigged": "Scoia'tael rigged the coin",
       "grave_title": "Graveyard: {p}",
       "grave_empty": "Empty.",
       "grave_unknown": "The card list was not recorded in this replay ({n} cards)."
@@ -1025,6 +1027,17 @@ styleguide: "Days of Style Guide", // Don't translate this
       "rd": "rd",
       "th": "th"
     }
+    },
+    secret_santa: {
+      title: "Secret Santa",
+      choose: "Pick %s cards for your opponent",
+      send: "Send gifts",
+      time: "%s s left",
+      waiting: "Waiting for your opponent’s gifts…",
+      received: "Your gifts are now in your hand",
+      nothing: "No gifts arrived this time",
+      replay_received: "Received",
+      replay_sent: "Given",
     },
     notif: {
       "nilfgaard-wins-draws": "Nilfgaard wins draws",

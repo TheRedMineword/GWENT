@@ -461,6 +461,46 @@
       return orig.call(this, roll, opts, ...a);
     };
   }
+
+  let coinHooked = false,
+    toss = null;
+  function flushToss() {
+    if (!rec || !toss) return;
+    if (Date.now() - toss.at < 60000) {
+      tick();
+      log("coin", {
+        me: toss.me,
+        rigged: toss.rigged,
+        a: [asset(toss.img)],
+      });
+    }
+    toss = null;
+  }
+  function hookCoin() {
+    const orig = window.displayCoinToss;
+    if (coinHooked || typeof orig !== "function") return;
+    coinHooked = true;
+    window.displayCoinToss = function (starter, images, ...a) {
+      try {
+        const img = images?.[starter];
+        toss = {
+          at: Date.now(),
+          me: starter !== "op",
+          // only scol_fake_coin() puts the "cheater" text in the result (a[0]);
+          // the image name says nothing, special flips may use squirrel art
+          rigged:
+            !!map_results_txt?.cheater &&
+            String(a[0]).includes(map_results_txt.cheater),
+          img,
+        };
+        flushToss();
+      } catch (e) {
+        console.warn("[replay]", e);
+      }
+      return orig.call(this, starter, images, ...a);
+    };
+  }
+  hookCoin();
   const setImage = window.set_new_image;
   window.set_new_image = function (key, path, ...a) {
     const out = setImage.call(this, key, path, ...a);
@@ -532,9 +572,11 @@
 
   function start() {
     hookD20();
+    hookCoin();
     if (rec?.rematch) {
       rec.rematch = false;
       log("rematch", {});
+      flushToss();
       watchNotifications();
       schedule();
       return;
@@ -561,6 +603,7 @@
       characterData: true,
     });
     watchNotifications();
+    flushToss();
     schedule();
     currentSha().then((v) => {
       if (!v) return;
@@ -604,6 +647,7 @@
     };
   }
   async function end(reason) {
+    toss = null;
     if (!rec) return;
     tick();
     const meta = metaFor(reason);
@@ -717,6 +761,7 @@
         ability_counter: t.ability_counter,
         potions: t.potions,
         ui: {
+          secret_santa: t.ui?.secret_santa,
           notif: t.ui?.notif,
           replay: t.ui?.replay,
           elem: { definesJS: { players: t.ui?.elem?.definesJS?.players } },
@@ -1259,6 +1304,16 @@
       }
       return c;
     };
+    // received + given gifts as real replay cards (click one for details)
+    const giftRows = (e, cls) =>
+      [
+        ["replay_received", e.got],
+        ["replay_sent", e.sent],
+      ].flatMap(([key, list]) => {
+        const row = el(cls);
+        row.append(...list.map(cardEl));
+        return [el("", "🎁 " + tr("ui.secret_santa." + key)), row];
+      });
     const box = (cls, [x, y, w, h], ...kids) => {
       const d = el(cls);
       d.style.cssText = `left:${x}%;top:${y}%;width:${w}%;height:${h}%`;
@@ -1390,7 +1445,12 @@
     let at = -1;
     D.events.forEach((e, n) => {
       if (e.k === "state") return void at++;
-      if (!["sound", "anim", "notif", "leader", "d20"].includes(e.k)) return;
+      if (
+        !["sound", "anim", "notif", "leader", "d20", "santa", "coin"].includes(
+          e.k,
+        )
+      )
+        return;
       let to = at;
       if (e.k === "sound") {
         const next = D.events
@@ -1507,6 +1567,8 @@
           ]),
         );
       i = Math.max(0, Math.min(states.length - 1, n));
+      document.querySelector("#card.gifts")?.remove();
+      $("toss")?.remove();
       const s = states[i]?.s;
       if (!s) return;
       const rows = s.rows.slice(0, 6).flatMap((r, n) => {
@@ -1586,6 +1648,16 @@
       $("seek").value = i;
       $("pos").textContent = `${i + 1}/${states.length}`;
       markChanges();
+      const coin = cues[i].find((e) => e.k === "coin");
+      if (coin) {
+        const d = el("toss"),
+          icon = el("ico");
+        d.id = "toss";
+        icon.style.backgroundImage = img(coin.a);
+        d.append(icon, el("", coinText(coin)));
+        d.onclick = () => d.remove();
+        document.body.append(d);
+      }
       if (animated) abilityFx();
       renderLog();
     }
@@ -1620,6 +1692,8 @@
       );
     const LOGDEF = {
       log_download: "Save log (.txt)",
+      log_starts: "{p} starts",
+      log_rigged: "Scoia'tael rigged the coin",
       grave_title: "Graveyard: {p}",
       grave_empty: "Empty.",
       grave_unknown:
@@ -1653,6 +1727,11 @@
         /\{(\w+)\}/g,
         (m, n) => (v[n] != null ? v[n] : m),
       );
+    function coinText(e) {
+      const p = states[0]?.s?.[e.me ? "me" : "op"]?.name;
+      const text = L("log_starts", { p: pn(p) });
+      return e.rigged ? `${L("log_rigged")}\n${text}` : text;
+    }
     const ROW_TYPE = ["siege", "ranged", "close", "close", "ranged", "siege"];
     function locate(s) {
       const m = new Map();
@@ -1754,12 +1833,24 @@
             add("log_drew", { p: nm.me, c: c[1], ck: c[5] }),
           );
       }
+      cues.forEach((list, i) =>
+        list
+          .filter((e) => e.k === "coin")
+          .forEach((coin) => out.push({ i, coin })),
+      );
       D.events
         .filter((e) => e.k === "notif" && (e.en || e.local))
         .forEach((e) => {
           let n = 0;
           while (n + 1 < states.length && states[n + 1].t <= e.t) n++;
           out.push({ i: n, raw: e });
+        });
+      D.events
+        .filter((e) => e.k === "santa")
+        .forEach((e) => {
+          let n = 0;
+          while (n + 1 < states.length && states[n + 1].t <= e.t) n++;
+          out.push({ i: n, santa: e });
         });
       return out
         .map((e, n) => ({ ...e, n }))
@@ -1824,6 +1915,14 @@
     }
     $("logdl").onclick = downloadLog;
     function logText(e) {
+      if (e.coin) return coinText(e.coin).replace(/\n/g, " - ");
+      if (e.santa)
+        return ["received", "sent"]
+          .map((k) => {
+            const list = e.santa[k === "received" ? "got" : "sent"];
+            return `🎁 ${tr("ui.secret_santa.replay_" + k)}: ${list.map((c) => plain(c[1])).join(", ") || "-"}`;
+          })
+          .join(" | ");
       if (e.raw)
         return plain(
           tr("ui.notif." + e.raw.name) || e.raw.local || e.raw.en,
@@ -1849,7 +1948,13 @@
               const d = el(
                 "lg" + (e.raw ? " lgn" : "") + (e.i === i ? " lgc" : ""),
               );
-              d.textContent = logText(e);
+              if (e.santa) {
+                d.append(...giftRows(e.santa, "gr"));
+                d.querySelectorAll(".c").forEach((c) => {
+                  const open = c.onclick;
+                  c.onclick = (ev) => (ev.stopPropagation(), open());
+                });
+              } else d.textContent = logText(e);
               d.onclick = () => (stop(), show(e.i));
               return d;
             })
@@ -2335,6 +2440,22 @@
         return;
       }
       if (e.k === "sound") return void playSound(e);
+      if (e.k === "santa") {
+        $("card")?.remove();
+        const n = el("card gv gifts"),
+          x = document.createElement("button");
+        n.id = "card";
+        x.className = "x";
+        x.textContent = "✕";
+        x.title = T("close");
+        x.setAttribute("aria-label", x.title);
+        x.onclick = () => n.remove();
+        n.append(x, ...giftRows(e, "gg"));
+        document.body.append(n);
+        // closes by itself only while playing; stays when paused or stepping
+        setTimeout(() => timeout && n.remove(), (NOTE * 2) / speed);
+        return;
+      }
       const c = document.querySelector(`.c[data-id="${e.id}"]`);
       if (!c) return;
       const o = el("fx");
@@ -2359,6 +2480,7 @@
         later = (ms, f) => timers.push(setTimeout(f, ms / speed));
       timers = [];
       let end = moving;
+      if (now.some((e) => e.k === "coin")) end += NOTE;
       now.forEach((e) => {
         if (e.k === "sound")
           e.lead ? fire(e, speed) : later(moving, () => fire(e, speed));
@@ -2382,6 +2504,12 @@
         .forEach((e) => {
           later(end, () => fire(e, speed));
           end += NOTE;
+        });
+      now
+        .filter((e) => e.k === "santa")
+        .forEach((e) => {
+          later(end, () => fire(e, speed));
+          end += NOTE * 2;
         });
       if (i >= states.length - 1) return stop();
       const wait = Math.max(Math.min(to - from, 2500), end + 500, 900);
@@ -2434,7 +2562,7 @@
       show(i + 1, true);
       cues[i].filter((e) => e.k === "sound").forEach(playSound);
       cues[i]
-        .filter((e) => e.k === "leader")
+        .filter((e) => e.k === "leader" || e.k === "santa")
         .forEach((e) => fire(e, +$("speed").value));
     };
     $("play").onclick = () => {
@@ -2528,7 +2656,7 @@
     show(0);
   }
   const CSS =
-    "body{margin:0;overflow-x:hidden;background:#17130e;color:#f4e7c3;font:14px Georgia,serif}#game{position:relative;container-type:size;margin:auto;width:min(100%,calc((100vh - var(--navh,48px))*16/9));width:min(100%,calc((100dvh - var(--navh,48px))*16/9));aspect-ratio:16/9;background:center/100% 100% no-repeat;overflow:hidden}:where(#game>div){font-size:1cqw}.hand{display:flex;align-items:center;gap:.25cqw}.hand .t{margin-right:.2cqw}#game>div{position:absolute;box-sizing:border-box}.z{display:flex;justify-content:center;gap:.15cqw}.c{flex:0 1 auto;height:100%;aspect-ratio:48/66;min-width:0;background-size:cover;position:relative;font-size:1cqw}.p{position:absolute;left:0;top:0;background:#000c;padding:0 .25cqw}.pot{display:flex;flex-direction:column;justify-content:flex-end;gap:.1cqw}.pb{font-size:.85cqw;line-height:1.2;background:#2b4a22cc;color:#eaf5d8;border:.1cqw solid #6f9b4a;border-radius:.4cqw;padding:0 .4cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card.gv{width:min(560px,94vw)}.gg{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-top:8px;text-align:left}.gv .c{height:auto;width:100%;font-size:12px}.gv .p{font-size:12px}.gv .hs{font-size:11px}.p.up{color:#e0a800}.p.dn{color:#ff5a4d}.c.hero{box-shadow:inset 0 0 0 .2cqw #e9b949}.hs{position:absolute;right:0;top:0;background:#000c;color:#e9b949;padding:0 .2cqw;font-size:.9cqw;line-height:1.2}.dl{position:absolute;left:0;bottom:0;background:#000d;padding:0 .25cqw;font-weight:700;font-size:1cqw;pointer-events:none}.dl.up{color:#6fdc6f}.dl.dn{color:#ff5a4d}.pfp{background-size:cover;border-radius:50%}.sh{background-size:contain;background-repeat:no-repeat;background-position:center;filter:drop-shadow(0 0 .2cqw #000)}.fn{font-size:.95cqw;font-weight:400;color:#d9c089}.t{white-space:nowrap;overflow:hidden;font-weight:700;text-shadow:0 0 .3cqw #000}.mid{text-align:center}.gem{flex:none;width:2.11cqw;aspect-ratio:1;box-sizing:border-box;border-radius:50%;background:#0009;border:.15cqw solid #776}.gem.on{background:#c8352b}.score,.pile{display:flex;align-items:center;justify-content:center;text-align:center;white-space:pre-line}.score{background:#d9c089;color:#000;border-radius:50%;font-weight:700;font-size:1.3cqw}.pile{background:#0008}.veil{background:#9aa3adcc}.row-score.veil{background:#9aa3ad}.note{position:fixed;left:0;right:0;top:35%;z-index:20;display:flex;gap:12px;align-items:center;justify-content:center;padding:14px;background:#000d;white-space:pre-line;text-align:center;font-size:clamp(13px,3.6vmin,18px);box-sizing:border-box;max-height:60vh;overflow:hidden}.ico{width:64px;height:64px;flex:none;background:center/contain no-repeat}.final{left:25%;right:25%;top:30%;z-index:10;white-space:pre-line;text-align:center;font-size:clamp(10px,2.2cqw,20px);padding:min(12px,1.2cqw);background:#000d;border:2px solid #6f5830}.card{position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,90vw);max-height:85vh;overflow:auto;padding:14px;background:#2d2418;border:2px solid #6f5830;white-space:pre-line;text-align:center}.x{position:sticky;top:0;float:right;width:36px;height:36px;margin:-6px -6px 0 0;border:2px solid #6f5830;border-radius:50%;background:#17130e;color:#f4e7c3;font-size:18px;cursor:pointer;z-index:1}.art{width:140px;height:190px;margin:auto;background:center/contain no-repeat}.c{cursor:pointer}.fx{position:absolute;inset:0;background:center/contain no-repeat;z-index:5}nav{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));padding-left:calc(8px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px));background:#2d2418;box-sizing:border-box;width:100%}nav button,nav select{min-height:34px;touch-action:manipulation}#seek{flex:1 1 120px;min-width:80px}html{-webkit-text-size-adjust:100%;overflow-x:hidden}";
+    "body{margin:0;overflow-x:hidden;background:#17130e;color:#f4e7c3;font:14px Georgia,serif}#game{position:relative;container-type:size;margin:auto;width:min(100%,calc((100vh - var(--navh,48px))*16/9));width:min(100%,calc((100dvh - var(--navh,48px))*16/9));aspect-ratio:16/9;background:center/100% 100% no-repeat;overflow:hidden}:where(#game>div){font-size:1cqw}.hand{display:flex;align-items:center;gap:.25cqw}.hand .t{margin-right:.2cqw}#game>div{position:absolute;box-sizing:border-box}.z{display:flex;justify-content:center;gap:.15cqw}.c{flex:0 1 auto;height:100%;aspect-ratio:48/66;min-width:0;background-size:cover;position:relative;font-size:1cqw}.p{position:absolute;left:0;top:0;background:#000c;padding:0 .25cqw}.pot{display:flex;flex-direction:column;justify-content:flex-end;gap:.1cqw}.pb{font-size:.85cqw;line-height:1.2;background:#2b4a22cc;color:#eaf5d8;border:.1cqw solid #6f9b4a;border-radius:.4cqw;padding:0 .4cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card.gv{width:min(560px,94vw)}.gg{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-top:8px;text-align:left}.gv .c{height:auto;width:100%;font-size:12px}.gv .p{font-size:12px}.gv .hs{font-size:11px}.p.up{color:#e0a800}.p.dn{color:#ff5a4d}.c.hero{box-shadow:inset 0 0 0 .2cqw #e9b949}.hs{position:absolute;right:0;top:0;background:#000c;color:#e9b949;padding:0 .2cqw;font-size:.9cqw;line-height:1.2}.dl{position:absolute;left:0;bottom:0;background:#000d;padding:0 .25cqw;font-weight:700;font-size:1cqw;pointer-events:none}.dl.up{color:#6fdc6f}.dl.dn{color:#ff5a4d}.pfp{background-size:cover;border-radius:50%}.sh{background-size:contain;background-repeat:no-repeat;background-position:center;filter:drop-shadow(0 0 .2cqw #000)}.fn{font-size:.95cqw;font-weight:400;color:#d9c089}.t{white-space:nowrap;overflow:hidden;font-weight:700;text-shadow:0 0 .3cqw #000}.mid{text-align:center}.gem{flex:none;width:2.11cqw;aspect-ratio:1;box-sizing:border-box;border-radius:50%;background:#0009;border:.15cqw solid #776}.gem.on{background:#c8352b}.score,.pile{display:flex;align-items:center;justify-content:center;text-align:center;white-space:pre-line}.score{background:#d9c089;color:#000;border-radius:50%;font-weight:700;font-size:1.3cqw}.pile{background:#0008}.veil{background:#9aa3adcc}.row-score.veil{background:#9aa3ad}.note{position:fixed;left:0;right:0;top:35%;z-index:20;display:flex;gap:12px;align-items:center;justify-content:center;padding:14px;background:#000d;white-space:pre-line;text-align:center;font-size:clamp(13px,3.6vmin,18px);box-sizing:border-box;max-height:60vh;overflow:hidden}#toss{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:15;display:flex;gap:12px;align-items:center;padding:8px 18px 8px 10px;width:max-content;max-width:94vw;box-sizing:border-box;background:#2d2418;border:2px solid #e9b949;border-radius:40px;white-space:pre-line;cursor:pointer}.ico{width:64px;height:64px;flex:none;background:center/contain no-repeat}.final{left:25%;right:25%;top:30%;z-index:10;white-space:pre-line;text-align:center;font-size:clamp(10px,2.2cqw,20px);padding:min(12px,1.2cqw);background:#000d;border:2px solid #6f5830}.card{position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,90vw);max-height:85vh;overflow:auto;padding:14px;background:#2d2418;border:2px solid #6f5830;white-space:pre-line;text-align:center}.x{position:sticky;top:0;float:right;width:36px;height:36px;margin:-6px -6px 0 0;border:2px solid #6f5830;border-radius:50%;background:#17130e;color:#f4e7c3;font-size:18px;cursor:pointer;z-index:1}.art{width:140px;height:190px;margin:auto;background:center/contain no-repeat}.c{cursor:pointer}.gifts .gg{grid-template-columns:repeat(auto-fit,96px);justify-content:center;margin-bottom:10px}.lg .gr{display:flex;gap:4px;margin:3px 0}.lg .gr .c{height:62px;flex:none;font-size:11px}.fx{position:absolute;inset:0;background:center/contain no-repeat;z-index:5}nav{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));padding-left:calc(8px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px));background:#2d2418;box-sizing:border-box;width:100%}nav button,nav select{min-height:34px;touch-action:manipulation}#seek{flex:1 1 120px;min-width:80px}html{-webkit-text-size-adjust:100%;overflow-x:hidden}";
   const CUT_CSS =
     "body{display:flex;flex-direction:column;justify-content:center;min-height:100vh;min-height:100dvh;width:100%}#game{flex:none}nav{background:rgba(23,19,14,.8)}#cut>div{position:fixed;z-index:-1;background-repeat:no-repeat}#cut.dim>div{filter:brightness(.45) saturate(.9)}.used{filter:grayscale(1) brightness(.6)}#lead{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none;z-index:20;box-sizing:border-box;padding:2vh 4vw;text-align:center;font-size:clamp(14px,4vmin,20px);text-shadow:0 0 6px #000}#lead .art{flex:none;margin:0;width:auto;height:min(60vh,110vw);aspect-ratio:48/66;background:center/contain no-repeat}.nm{margin:10px 0 6px;padding-bottom:6px;border-bottom:1px solid #6f5830;color:#e9b949;font-size:22px;font-weight:700;letter-spacing:.02em}.sub{margin-bottom:8px;color:#c9b88f;font-style:italic}.bucket{background:center/cover no-repeat}#logbtn{position:fixed;z-index:40;top:calc(6px + env(safe-area-inset-top,0px));right:calc(6px + env(safe-area-inset-right,0px));min-height:34px;padding:4px 10px;border:2px solid #6f5830;border-radius:6px;background:#17130ecc;color:#f4e7c3;font:600 13px Georgia,serif;cursor:pointer;touch-action:manipulation}#logp{position:fixed;z-index:39;top:calc(46px + env(safe-area-inset-top,0px));right:calc(6px + env(safe-area-inset-right,0px));width:min(340px,calc(100vw - 12px));max-height:min(55vh,calc(100dvh - 120px));overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;padding:4px;background:#17130ee6;border:2px solid #6f5830;border-radius:6px;font:13px/1.3 Georgia,serif}#logp[hidden]{display:none}.lg{padding:5px 6px;border-bottom:1px solid #3a2f1e;cursor:pointer}.lg:last-child{border-bottom:0}.lgn{color:#e9b949;font-style:italic}.lgc{background:#4a3a1c}#game>.wx{z-index:2;pointer-events:none;background:bottom/cover no-repeat}";
   const page = (data, icon, title = "Gwent replay") =>
@@ -2846,5 +2974,11 @@
     end("unfinished");
   });
 
-  window.GwentReplay = { start, end, log, open: dialog, reportFile };
+  function santa(got, sent) {
+    if (!rec) return;
+    tick();
+    log("santa", { got: cards(got), sent: cards(sent) });
+  }
+
+  window.GwentReplay = { start, end, log, santa, open: dialog, reportFile };
 })();

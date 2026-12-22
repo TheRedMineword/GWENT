@@ -1178,6 +1178,7 @@ socket.onmessage = async (event) => {
 
     // Opponent has left and the session is no longer ready
     case "sessionUnready":
+      SecretSanta.cancel();
       opponentReady = false;
       players.op = getTranslation("ui.elem.definesJS.players.op");
       // btnCancelElem.classList.remove("hidden");
@@ -1268,6 +1269,8 @@ socket.onmessage = async (event) => {
 
     // Opponent is ready. If you are ready begin the game immediately
     case "ready":
+      SecretSanta.opAgreed = data.events?.secret_santa === true;
+      SecretSanta.inbox = null;
       showTooltip(getUiStrng("op_ready"));
       tocar("tf2/Vote_yes", false);
       try {
@@ -1390,6 +1393,11 @@ socket.onmessage = async (event) => {
 
       player_op.hand.cards = data.hand;
       player_op.deck.cards = data.deck;
+      player_op.hand.resize();
+      break;
+
+    case "secret_santa_gifts":
+      SecretSanta.receive(data.gifts);
       break;
 
     // Game-start
@@ -1712,6 +1720,270 @@ function fillCardElements(cards, player) {
   }
   return cards;
 }
+
+const SecretSanta = {
+  meAgreed: false,
+  opAgreed: false,
+  inbox: null,
+  notify: null,
+  stop: null,
+
+  t: (key) => getTranslation(`ui.secret_santa.${key}`),
+  clean: (text) => String(text ?? "").replace(/<[^>]*>/g, ""),
+
+  pool(faction) {
+    const c = secret_santa;
+    // Syndicate also plays other factions' cards, same list as the deck builder
+    const decks =
+      faction === "syndicate"
+        ? Object.keys(syndicate_faction_clone)
+        : [faction];
+    return card_dict.filter(
+      (card) =>
+        card &&
+        Number(card.count) > 0 &&
+        !c.banned_rows.includes(card.row) &&
+        !String(card.ability || "")
+          .split(" ")
+          .some((a) => c.banned_abilities.includes(a)) &&
+        (decks.includes(card.deck) || c.shared_decks.includes(card.deck)),
+    );
+  },
+
+  receive(gifts) {
+    this.inbox = Array.isArray(gifts) ? gifts : [];
+    this.notify?.();
+  },
+
+  cancel() {
+    this.inbox = null;
+    this.stop?.();
+  },
+
+  async run() {
+    if (!(this.meAgreed && this.opAgreed)) return true;
+    let cancelled = false;
+    const aborted = new Promise((resolve) => {
+      this.stop = () => {
+        cancelled = true;
+        resolve(null);
+      };
+    });
+    const swallow = (e) => e.stopPropagation();
+    window.addEventListener("keydown", swallow, true);
+    window.addEventListener("keyup", swallow, true);
+    const overlay = document.createElement("div");
+    overlay.className = "santa-overlay";
+    try {
+      const sent = await Promise.race([this.choose(overlay), aborted]);
+      if (cancelled) return false;
+      if (sent.length) this.status(overlay, this.t("waiting"));
+      comp_and_send(
+        socket,
+        JSON.stringify({
+          type: "secret_santa_gifts",
+          gifts: sent.map((c) => c.filename),
+        }),
+      );
+
+      let timer;
+      await Promise.race([
+        aborted,
+        new Promise((resolve) => {
+          if (this.inbox) return resolve();
+          this.notify = resolve;
+          timer = setTimeout(resolve, secret_santa.wait_seconds * 1000);
+        }),
+      ]);
+      clearTimeout(timer);
+      if (cancelled) return false;
+
+      const allowed = this.pool(player_me.deck_data.faction);
+      const got = (this.inbox || [])
+        .slice(0, secret_santa.pick)
+        .map((name) => allowed.find((c) => c.filename === name))
+        .filter(Boolean)
+        .map((data) => new Card(data, player_me));
+      got.forEach((card) => player_me.hand.addCard(card));
+
+      try {
+        window.GwentReplay?.santa(
+          got,
+          sent.map((data) => new Card(data, player_op)),
+        );
+      } catch (e) {
+        console.warn("[santa] replay", e);
+      }
+
+      await Promise.race([this.reveal(overlay, got), aborted]);
+      return !cancelled;
+    } catch (e) {
+      console.error("[santa]", e);
+      return true;
+    } finally {
+      overlay.remove();
+      window.removeEventListener("keydown", swallow, true);
+      window.removeEventListener("keyup", swallow, true);
+      this.inbox = this.notify = this.stop = null;
+    }
+  },
+
+  el(tag, className, text) {
+    const node = document.createElement(tag);
+    node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  },
+
+  cardTile(card, tag = "button") {
+    const tile = this.el(tag, "santa-card");
+    const data = card._raw ?? {};
+    tile.append(
+      card.elem.cloneNode(true),
+      this.el("span", "santa-card-name", this.clean(card.name)),
+    );
+    const abilities = String(data.ability ?? data.abilities?.join(" ") ?? "");
+    tile.title = abilities
+      .split(" ")
+      .map((a) => this.clean(ability_dict[a]?.description))
+      .filter(Boolean)
+      .join("\n");
+    return tile;
+  },
+
+  panel(overlay, text, ...children) {
+    const box = this.el("div", "santa-dialog");
+    const body = this.el("div", "santa-body");
+    const message = this.el("p", "santa-text", text);
+    message.setAttribute("role", "status");
+    body.append(message, ...children);
+    box.append(this.el("p", "santa-title", this.t("title")), body);
+    overlay.replaceChildren(box);
+    requestAnimationFrame(() => this.fit());
+  },
+
+  // Largest card size at which the whole box fits on screen
+  fit() {
+    const overlay = document.querySelector(".santa-overlay");
+    const box = overlay?.querySelector(".santa-dialog");
+    if (!box) return;
+    const fits = () => {
+      const cs = getComputedStyle(box);
+      const margins = parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
+      // use at most 80% of the height, all of it on small screens
+      const room = overlay.clientHeight * (window.innerHeight > 600 ? 0.8 : 1);
+      return box.offsetHeight + margins <= room;
+    };
+    let lo = 40; // smallest readable card, below this the overlay scrolls
+    let hi = Math.max(lo, Math.min(170, Math.floor(window.innerHeight * 0.22)));
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      overlay.style.setProperty("--santa-w", mid + "px");
+      if (fits()) lo = mid;
+      else hi = mid - 1;
+    }
+    overlay.style.setProperty("--santa-w", lo + "px");
+  },
+
+  status(overlay, text) {
+    this.panel(overlay, text);
+  },
+
+  fly(tiles, sending) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const away = { transform: "translateY(-60vh) scale(.6)", opacity: 0 };
+    const here = { transform: "none", opacity: 1 };
+    tiles.forEach((tile, i) =>
+      tile.animate(sending ? [here, away] : [away, here], {
+        duration: 600,
+        delay: i * 150,
+        easing: sending ? "ease-in" : "ease-out",
+        fill: "both",
+      }),
+    );
+  },
+
+  choose(overlay) {
+    return new Promise((resolve) => {
+      const offer = this.pool(player_op.deck_data.faction)
+        .map((card) => [Math.random(), card])
+        .sort((a, b) => a[0] - b[0])
+        .slice(0, secret_santa.offer)
+        .map((pair) => pair[1]);
+      const need = Math.min(secret_santa.pick, offer.length);
+      const chosen = new Set();
+      if (!need) return resolve([]);
+
+      const clock = this.el("p", "santa-clock");
+      const list = this.el("div", "santa-cards");
+      const send = this.el("button", "santa-send");
+      const tiles = new Map();
+      let left = secret_santa.pick_seconds;
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearInterval(ticker);
+        const rest = offer.filter((c) => !chosen.has(c));
+        while (chosen.size < need) chosen.add(rest.shift());
+        send.disabled = true;
+        list.inert = true;
+        tocar("redraw", false);
+        this.fly(
+          [...chosen].map((c) => tiles.get(c)),
+          true,
+        );
+        setTimeout(() => resolve([...chosen]), 800);
+      };
+      const tick = () => {
+        if (!overlay.isConnected) return clearInterval(ticker);
+        clock.textContent = this.t("time").replace("%s", left);
+        if (left-- <= 0) finish();
+      };
+      const refresh = () => {
+        send.disabled = chosen.size !== need;
+        send.textContent = `${this.t("send")} (${chosen.size}/${need})`;
+      };
+      send.onclick = finish;
+      offer.forEach((data) => {
+        const tile = this.cardTile(new Card(data, player_op));
+        tiles.set(data, tile);
+        tile.setAttribute("aria-pressed", "false");
+        tile.onclick = () => {
+          if (chosen.has(data)) chosen.delete(data);
+          else if (chosen.size < need) chosen.add(data);
+          tile.setAttribute("aria-pressed", String(chosen.has(data)));
+          refresh();
+        };
+        list.appendChild(tile);
+      });
+      refresh();
+      this.panel(
+        overlay,
+        this.t("choose").replace("%s", need),
+        list,
+        send,
+        clock,
+      );
+      document.body.appendChild(overlay);
+      const ticker = setInterval(tick, 1000);
+      tick();
+      list.firstChild.focus({ preventScroll: true });
+    });
+  },
+
+  async reveal(overlay, got) {
+    if (!overlay.isConnected) document.body.appendChild(overlay);
+    const list = this.el("div", "santa-cards");
+    got.forEach((card) => list.appendChild(this.cardTile(card, "div")));
+    this.panel(overlay, this.t(got.length ? "received" : "nothing"), list);
+    if (got.length) tocar("redraw", false);
+    this.fly([...list.children], false);
+    await sleep(3500);
+  },
+};
+
+window.addEventListener("resize", () => SecretSanta.fit());
 
 // Opponent Controller
 class ControllerOpponent {
@@ -4575,6 +4847,8 @@ class Game {
       );
     ui.enablePlayer(false);
 
+    if (!(await SecretSanta.run())) return;
+
     comp_and_send(
       socket,
       JSON.stringify({
@@ -5123,6 +5397,7 @@ class Game {
 
   // Returns the client to the deck customization screen
   returnToCustomization() {
+    SecretSanta.cancel();
     if (!waitMusicPlaying) {
       ui.youtubePlay(tavern_yt_vid, tavern_yt_volume, true);
     }
@@ -9253,9 +9528,15 @@ class DeckMaker {
       ),
       me_deck,
     );
+    SecretSanta.meAgreed = isSecretSantaActive(Clock.date() ?? new Date());
     comp_and_send(
       socket,
-      JSON.stringify({ type: "ready", deck: me_deck, _d: debug }),
+      JSON.stringify({
+        type: "ready",
+        deck: me_deck,
+        _d: debug,
+        events: { secret_santa: SecretSanta.meAgreed },
+      }),
     );
     amReady = true;
     toggleReadyWaiting(amReady);

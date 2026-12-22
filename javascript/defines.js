@@ -1692,6 +1692,28 @@ let replay_ost = {
   instruments: ["guitar", "violin"], // one per ABC voice: guitar, violin, piano, flute, strings, organ, harp, bass
 };
 
+let secret_santa = {
+  enabled: true,
+  active_duration: { from: "12-20", to: "01-03" },
+  offer: 15,
+  pick: 2,
+  pick_seconds: 40,
+  wait_seconds: 460,
+  banned_abilities: ["hero"],
+  banned_rows: ["leader", "NaR"],
+  shared_decks: ["neutral", "special", "weather"],
+};
+
+function isSecretSantaActive(now = new Date()) {
+  if (!secret_santa?.enabled) return false;
+  const { from, to } = secret_santa.active_duration || {};
+  if (!from || !to) return true; // no window = always on
+  const today = now.toISOString().slice(5, 10);
+  return from <= to
+    ? today >= from && today <= to
+    : today >= from || today <= to;
+}
+
 let ThisDef = {
   name: "Default Config",
 
@@ -1718,6 +1740,7 @@ let ThisDef = {
     ThatIsSpy: deepClone(ThatIsSpy),
     perwitcherschool: deepClone(perwitcherschool),
     card_of_the_day: deepClone(card_of_the_day),
+    secret_santa: deepClone(secret_santa),
     bucket_max: deepClone(bucket_max),
     bucket_spawn_base: deepClone(bucket_spawn_base),
     bucket_spawn_per_lider_minus: deepClone(bucket_spawn_per_lider_minus),

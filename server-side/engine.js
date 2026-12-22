@@ -147,6 +147,7 @@ const blockedRelayTypes = new Set([
 const CLIENT_RELAY_TYPES = new Set([
   "MyName", "MyPfp", "YourNamePls",
   "ready", "unReady", "opChangeFaction", "initial_reDraw",
+  "secret_santa_gifts",
   "play", "pass", "useLeader",
   "surrenderRequest", "surrenderResponse",
   "medicDraw", "medicrevivedata", "weatherDraw",
@@ -209,6 +210,14 @@ function sanitizeRelay(ws, data, session) {
   }
   // duel lobby: names / pictures are set by the server (duelInfo) and must not be spoofed
   if (session && session.duelId && DUEL_IDENTITY_TYPES.has(data.type)) return null;
+
+  if (data.type === "secret_santa_gifts") {
+    if (!Array.isArray(data.gifts)) return null;
+    const gifts = data.gifts
+      .filter((g) => typeof g === "string" && g.length <= 80)
+      .slice(0, 10);
+    return { type: data.type, gifts };
+  }
 
   if (data.type === "MyName") {
     if (typeof data.is !== "string") return null;

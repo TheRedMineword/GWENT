@@ -107,6 +107,29 @@
       "pick": 4,
       "seed": "swfjlmdsfgthkdsi"
     },
+    "secret_santa": {
+      "enabled": true,
+      "active_duration": {
+        "from": "12-20",
+        "to": "01-03"
+      },
+      "offer": 15,
+      "pick": 2,
+      "pick_seconds": 40,
+      "wait_seconds": 460,
+      "banned_abilities": [
+        "hero"
+      ],
+      "banned_rows": [
+        "leader",
+        "NaR"
+      ],
+      "shared_decks": [
+        "neutral",
+        "special",
+        "weather"
+      ]
+    },
     "bucket_max": 7,
     "bucket_spawn_base": 6,
     "bucket_spawn_per_lider_minus": 2,
@@ -2066,6 +2089,8 @@
             "log_potion_on": "{t} became active for {p}",
             "log_potion_off": "{t} ended for {p}",
             "log_download": "Save log (.txt)",
+            "log_starts": "{p} starts",
+            "log_rigged": "Scoia'tael rigged the coin",
             "grave_title": "Graveyard: {p}",
             "grave_empty": "Empty.",
             "grave_unknown": "The card list was not recorded in this replay ({n} cards)."
@@ -2223,6 +2248,17 @@
               "rd": "rd",
               "th": "th"
             }
+          },
+          "secret_santa": {
+            "title": "Secret Santa",
+            "choose": "Pick %s cards for your opponent",
+            "send": "Send gifts",
+            "time": "%s s left",
+            "waiting": "Waiting for your opponent’s gifts…",
+            "received": "Your gifts are now in your hand",
+            "nothing": "No gifts arrived this time",
+            "replay_received": "Received",
+            "replay_sent": "Given"
           },
           "notif": {
             "nilfgaard-wins-draws": "Nilfgaard wins draws",
@@ -3546,6 +3582,8 @@
             "log_potion_on": "{t} zaczął(-ęła) działać: {p}",
             "log_potion_off": "{t} przestał(-ęła) działać: {p}",
             "log_download": "Zapisz log (.txt)",
+            "log_starts": "Zaczyna: {p}",
+            "log_rigged": "Scoia'tael oszukali monetę",
             "grave_title": "Cmentarz: {p}",
             "grave_empty": "Pusto.",
             "grave_unknown": "Lista kart nie została nagrana w tym powtórzeniu (kart: {n})."
@@ -3703,6 +3741,17 @@
               "rd": "",
               "th": ""
             }
+          },
+          "secret_santa": {
+            "title": "Tajemniczy Mikołaj",
+            "choose": "Wybierz karty dla przeciwnika: %s",
+            "send": "Wyślij prezenty",
+            "time": "Pozostało: %s s",
+            "waiting": "Czekamy na prezenty od przeciwnika…",
+            "received": "Twoje prezenty są już w ręce",
+            "nothing": "Tym razem nie dotarły żadne prezenty :(",
+            "replay_received": "Otrzymane",
+            "replay_sent": "Podarowane"
           },
           "notif": {
             "nilfgaard-wins-draws": "Nilfgaard wygrywa remisy",
@@ -9397,10 +9446,10 @@
         "description": ""
       }
     },
-    "audio_yt_vid_soundtrack": "2Isa4ugEbZI",
-    "audio_yt_vid_soundtrack_volume": 90,
-    "tavern_yt_vid": "6U9gVpMHhiA",
-    "tavern_yt_volume": 30
+    "audio_yt_vid_soundtrack": "FTsuevfvQ9w",
+    "audio_yt_vid_soundtrack_volume": 47,
+    "tavern_yt_vid": "yu197hlNWK0",
+    "tavern_yt_volume": 90
   },
   "texture_pack_url": null
 }
