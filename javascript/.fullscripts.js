@@ -189,9 +189,10 @@ window.setupTimedImages = async function (
     };
     if (debug) console.log("[TimedImages] Moon script evaluated successfully");
   } catch (err) {
+    ErrorCatcher.fatal(err, "[TimedImages] Moon script evaluation failed");
     if (debug)
       console.error("[TimedImages] Moon script evaluation FAILED", err);
-    throw err;
+    return;
   }
 
   let moon = {
@@ -224,6 +225,7 @@ window.setupTimedImages = async function (
 
     if (debug) console.log("[TimedImages] Initial moon result", moon);
   } catch (ee) {
+    ErrorCatcher.fatal(ee, "[TimedImages] Initial moon calculation failed");
     evalError = ee;
 
     if (debug)
@@ -345,6 +347,7 @@ window.setupTimedImages = async function (
 
         if (debug) console.log("[TimedImages] Moon result", moon);
       } catch (err) {
+        ErrorCatcher.fatal(err, "[TimedImages] Moon calculation failed");
         if (debug)
           console.error("[TimedImages] getMoonBoardTheme() FAILED", err);
 
@@ -373,8 +376,6 @@ window.setupTimedImages = async function (
       const moonBlocked = baseImages?._overwritemoonlight === true;
 
       if (moon.active && moon.type && !moonBlocked) {
-        moonActive = true;
-
         const moonContent = config.moon[moon.type];
 
         if (debug)
@@ -390,6 +391,8 @@ window.setupTimedImages = async function (
           });
 
         if (moonContent) {
+          moonActive = true;
+
           active = {
             content: moonContent,
             __moon: true,
@@ -472,6 +475,11 @@ window.setupTimedImages = async function (
         });
 
       if (!images) {
+        ErrorCatcher.fatal(
+          new Error(`No images for "${contentKey}"`),
+          "[TimedImages] No images found",
+        );
+
         if (debug)
           console.error("[TimedImages] NO IMAGES FOUND FOR CONTENT", {
             contentKey,
@@ -495,12 +503,30 @@ window.setupTimedImages = async function (
 
         currentContent = contentKey;
 
+        // CSS for row scores (base64). Cleared if the theme has none.
+        let rowStyle = document.getElementById("row-scores-css");
+        if (!rowStyle) {
+          rowStyle = document.createElement("style");
+          rowStyle.id = "row-scores-css";
+          document.head.appendChild(rowStyle);
+        }
+        try {
+          rowStyle.textContent = images.row_scores
+            ? atob(images.row_scores)
+            : "";
+        } catch (err) {
+          rowStyle.textContent = "";
+          ErrorCatcher.fatal(err, "[TimedImages] Invalid row_scores base64");
+        }
+
         for (const [key, path] of Object.entries(images)) {
           if (debug)
             console.log("[TimedImages] Processing image entry", {
               key,
               path,
             });
+
+          if (key === "row_scores") continue;
 
           if (
             key !== "_animate" &&
@@ -519,6 +545,7 @@ window.setupTimedImages = async function (
                 if (debug)
                   console.log("[TimedImages] setBackground() completed");
               } catch (err) {
+                ErrorCatcher.fatal(err, "[TimedImages] setBackground() failed");
                 if (debug)
                   console.error("[TimedImages] setBackground() FAILED", err);
               }
@@ -538,6 +565,7 @@ window.setupTimedImages = async function (
                   key,
                 });
             } catch (err) {
+              ErrorCatcher.fatal(err, "[TimedImages] set_new_image() failed");
               if (debug)
                 console.error("[TimedImages] set_new_image() FAILED", {
                   key,
@@ -556,6 +584,11 @@ window.setupTimedImages = async function (
             const styleElement = document.getElementById("dynamic-css");
 
             if (!styleElement) {
+              ErrorCatcher.fatal(
+                new Error("#dynamic-css not found"),
+                "[TimedImages] Cannot apply theme",
+              );
+
               if (debug)
                 console.error("[TimedImages] #dynamic-css element NOT FOUND");
             } else {
@@ -605,7 +638,7 @@ window.setupTimedImages = async function (
             delayMinutes: actualDelay / 1000 / 60,
           });
 
-        timer = setTimeout(apply, actualDelay);
+        timer = setTimeout(() => apply(debug), actualDelay);
 
         if (debug)
           console.log("[TimedImages] Timer scheduled", {
@@ -616,6 +649,7 @@ window.setupTimedImages = async function (
           console.log("[TimedImages] No next change - no timer scheduled");
       }
     } catch (err) {
+      ErrorCatcher.fatal(err, "[TimedImages] apply() failed");
       if (debug) console.error("[TimedImages] apply() UNHANDLED ERROR", err);
     } finally {
       if (debug)
