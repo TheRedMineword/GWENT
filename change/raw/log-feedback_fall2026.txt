@@ -1,0 +1,48 @@
+<small_text.text>
+NEWS / NOTICE
+</small_text.text>
+
+<images.logo>
+img/patchnotes/feedback.svg
+</images.logo>
+
+<images.banner>
+img/web/other/devoutoftown/bar.jpg
+</images.banner>
+
+<box.lines_outline_hex>
+#cd900a
+</box.lines_outline_hex>
+
+<box.title>
+Gwent Feedback
+</box.title>
+
+<box.text>
+## Hello Everyone!
+<fat1>
+With end of 2026 I would like to make final feedback form the **"Sunset of 2026"**
+<fat1>
+This Google Form is **anonymous** and builded around **rate & tell us why** questions, ending with **open-ended responses**
+<fat1>
+Feedback given will help with future patches!
+--separator--
+Google Form **[docs.google.com/forms/d/e/1FAIpQLScXjFMQwn___rLPYQTYtPqOLwLK4vqca91HyxLXvxyTGQgQDT0A/viewform](https://docs.google.com/forms/d/e/1FAIpQLScXjFMQwn_rLPYQTYtPqOLwLK4vqca91HyxLXvxyTGQgQDT0A/viewform?usp=header)**
+--separator--
+</box.text>
+
+<button.name>
+CLOSE
+</button.name>
+
+<load.text>
+<l>INCOMING MESSAGE</l>
+</load.text>
+
+<load.duration_ms>
+1000
+</load.duration_ms>
+
+<delay>
+5|Wait %s seconds for close button!
+</delay>
