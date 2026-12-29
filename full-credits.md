@@ -64,6 +64,8 @@ https://pngtree.com/freebackground/vintage-crinkled-paper-texture-aged-brown-bac
 - Master Twardowski: Autorstwa Michał Kluczewski – "Tygodnik Ilustrowany" 1876, nr 21, Domena publiczna, https://commons.wikimedia.org/wiki/Special:Redirect/page/58881430
 - Hound of wild hunt: https://witcher.fandom.com/wiki/Hound_of_the_Wild_Hunt
 - Fog of Wars uses https://witcher.fandom.com/wiki/File:Gwent_cardart_monsters_ancient_foglet.jpg
+- Gold texture in winter (new year) uses: https://www.magnific.com/free-photo/metallic-gold-background_3686874.htm + winter theme assets
+- New Year theme uses one frame from https://www.wallpaperengine.space/wallpaper/the-witcher-3-wild-hunt-approved
 > Some card/mechanics/assets are used from other project like this (For example: RandomPianist/gwent-classic-v3.1, other similar project are mentioned at start of this copyright notice)
 
 
