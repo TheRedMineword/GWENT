@@ -212,6 +212,15 @@
       "round": "ceil",
       "victim_min_power": 1
     },
+    "shuffle_conf": {
+      "server": true,
+      "pity": {
+        "use": true,
+        "after": 2,
+        "step": 0.15,
+        "max": 0.45
+      }
+    },
     "axii": {
       "IfBasePowerUnder": 5,
       "TakeAway": 2
@@ -2766,6 +2775,7 @@
           "opsync": {
             "title": "Game Desync Detected",
             "text": "Your game crashed, and your game and your opponent's game now show very different things (for example a different round, or both of you think it is your own turn). The match may be stuck for both of you.",
+            "text_scan": "Your game and your opponent's game show different things (for example a different score). The match may be out of sync.",
             "ask": "Do you want to call a soft lock? The match will be cancelled for both players.",
             "btn_softlock": "Call Soft Lock",
             "btn_keep": "Keep Playing",
@@ -3185,7 +3195,7 @@
           },
           "syndicate": {
             "name": "Syndykat",
-            "description": "Rozpoczyna grę z kartą Morale na planszy.\nMoże tworzyć talię z niedowódczych kart frakcji: Cesarstwa Nilfgaardu, Scoia'tael, Skellige, Syndykatu oraz Królestwa Nieba."
+            "description": "Rozpoczyna grę z kartą Wysokich Morali na planszy.\nMoże tworzyć talię z niedowódczych kart frakcji: Cesarstwa Nilfgaardu, Scoia'tael, Skellige, Syndykatu oraz Królestwa Nieba."
           },
           "sky": {
             "name": "Królestwo Nieba",
@@ -3797,7 +3807,7 @@
             "witcher_universe": "Witcher Universe faction ability used:\nTurn skipped.",
             "toussaint": "Toussaint faction ability used:\nToussaint draws an additional card.",
             "toussaint-decoy-cancelled": "Zdolność Dowódcy Toussaint użyta:\nZdolność Manekina do Ćwiczeń anulowana na resztę rundy.",
-            "lyria_rivia": "Zdolność frakcji Lyria & Rivia użyta:\nEfekt Wysokie Morale nałożony na cały rząd.",
+            "lyria_rivia": "Zdolność frakcji Lyria & Rivia użyta:\nEfekt Wysokich Morali nałożony na cały rząd.",
             "zerrikania": "Zdolność frakcji Zerrikania użyta:\nJednostka została przywrócona ze stosu kart odrzuconych.",
             "coin-false_player-me": "Pominąłeś swoją turę",
             "coin-true_player-me": "Pominąłeś swoją turę\nAle twój przeciwnik otrzymał dodatkową kartę",
@@ -4327,8 +4337,9 @@
           "opsync": {
             "title": "Wykryto Desynchronizację Gry",
             "text": "Twoja gra uległa awarii, a Twoja gra i gra przeciwnika pokazują teraz zupełnie różne rzeczy (np. inną rundę albo oboje myślicie, że to Wasza tura). Mecz może być zablokowany dla was obu.",
-            "ask": "Czy chcesz wywołać softlock? Mecz zostanie anulowany dla obu graczy.",
-            "btn_softlock": "Wywołaj Softlock",
+            "text_scan": "Twoja gra i gra przeciwnika pokazują różne rzeczy (na przykład inny wynik). Mecz mógł się rozsynchronizować.",
+            "ask": "Czy chcesz wywołać SoftLock? Mecz zostanie anulowany dla obu graczy.",
+            "btn_softlock": "Wywołaj SoftLock",
             "btn_keep": "Gram Dalej",
             "wait": "%s s",
             "diff": "Różnice: %s"
@@ -4340,7 +4351,7 @@
             "reasons": {
               "fall": "Wiadomość serwera: \"%s\", Gra Anulowana",
               "server_update": "Gra Anulowana; Gra została zaktualizowana i wszystkie klienty zostaną zmuszone do restartu",
-              "softlock": "Detektor Bezgłowego Kurczaka anulował grę!\n D.B.K. wykrył możliwy softlock w jednym z graczy po crashu!\n\nGra musiała zostać anulowana jako odpowiedź na prośbę klienta."
+              "softlock": "Detektor Bezgłowego Kurczaka anulował grę!\n D.B.K. wykrył możliwy SoftLock w jednym z graczy po crashu!\n\nGra musiała zostać anulowana jako odpowiedź na prośbę klienta."
             },
             "returncoin": "Powrót do personalizacji za"
           },
@@ -9450,8 +9461,8 @@
     },
     "audio_yt_vid_soundtrack": "FTsuevfvQ9w",
     "audio_yt_vid_soundtrack_volume": 47,
-    "tavern_yt_vid": "yu197hlNWK0",
-    "tavern_yt_volume": 90
+    "tavern_yt_vid": "6U9gVpMHhiA",
+    "tavern_yt_volume": 30
   },
   "texture_pack_url": null
 }

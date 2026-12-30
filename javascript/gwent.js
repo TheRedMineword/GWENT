@@ -1100,6 +1100,14 @@ socket.onmessage = async (event) => {
         console.error("OpSync.onOpError", e);
       }
       break;
+    case "op_scan":
+      try {
+        window.OpSync?.onOpError(data, "op_scan_state");
+      } catch (e) {
+        console.error("OpSync scan", e);
+      }
+      break;
+    case "op_scan_state":
     case "op_error_state":
       try {
         window.OpSync?.onOpErrorState(data);
@@ -1451,6 +1459,8 @@ socket.onmessage = async (event) => {
       );
       var cards_to_find = await deserializeCards(data?.isMeHand, player_op);
       player_op.hand.cards = cards_to_find;
+      setOpDeck(data.deckPre);
+      musterQueue = data.muster ? [...data.muster] : null;
       console.log("[OPHAND]", cards_to_find, data?.isMeHand);
       card = null;
       // const card = player_op.hand.cards.find(c => c.filename === data.card.filename);
@@ -1537,6 +1547,8 @@ socket.onmessage = async (event) => {
           player_op,
         );
         player_op.hand.cards = cards_to_find_post;
+        musterQueue = null;
+        setOpDeck(data.deckPost);
         console.log("[OPHAND]", player_op.hand.cards);
         document.getElementById("hand-count-op").innerHTML =
           player_op.hand.cards.length;
@@ -1617,6 +1629,8 @@ socket.onmessage = async (event) => {
       );
       var cards_to_find = await deserializeCards(data?.isMeHand, player_op);
       player_op.hand.cards = cards_to_find;
+      setOpDeck(data.deckPre);
+      musterQueue = data.muster ? [...data.muster] : null;
       console.log("[OPHAND]", cards_to_find, data?.isMeHand);
       // const card = player_op.hand.cards.find(c => c.filename === data.card.filename);
       card = null;
@@ -1631,6 +1645,8 @@ socket.onmessage = async (event) => {
           player_op,
         );
         player_op.hand.cards = cards_to_find_post;
+        musterQueue = null;
+        setOpDeck(data.deckPost);
         console.log("[OPHAND]", player_op.hand.cards);
         document.getElementById("hand-count-op").innerHTML =
           player_op.hand.cards.length;
@@ -1721,6 +1737,58 @@ function fillCardElements(cards, player) {
       );
   }
   return cards;
+}
+
+function requestShuffle(payload, timeout = 4000) {
+  return new Promise((resolve) => {
+    const req = Math.random().toString(36).slice(2);
+    const done = (value) => {
+      clearTimeout(timer);
+      socket.removeEventListener("message", onMessage);
+      resolve(value);
+    };
+    const onMessage = async (event) => {
+      const data = await recv_and_decomp(event);
+      if (data?.type === "shuffleInfo" && data.req === req) done(data);
+    };
+    const timer = setTimeout(() => done(null), timeout);
+    socket.addEventListener("message", onMessage);
+    comp_and_send(
+      socket,
+      JSON.stringify({ type: "shuffleRequest", req, ...payload }),
+    );
+  });
+}
+
+async function applyServerShuffle(handsize) {
+  try {
+    const { server, pity } = shuffle_conf;
+    if (!server && !pity.use) return;
+    const deck = [...player_me.deck.cards];
+    const reply = await requestShuffle({
+      handsize,
+      shuffle: server,
+      pity,
+      cards: deck.map((c) => ({
+        f: c.filename,
+        s: c.basePower,
+        h: c.hero,
+        a: c.abilities,
+      })),
+    });
+    const order = reply?.order;
+    // every card exactly once, otherwise keep the local shuffle
+    const valid =
+      Array.isArray(order) &&
+      order.length === deck.length &&
+      new Set(order).size === deck.length &&
+      order.every((i) => deck[i]);
+    if (!valid) return console.warn("[SHUFFLE] no valid order, using local");
+    player_me.deck.cards = order.map((i) => deck[i]);
+    console.log("[SHUFFLE] server order applied", reply);
+  } catch (e) {
+    console.error("[SHUFFLE] failed", e);
+  }
 }
 
 const RedrawWaiting = {
@@ -2274,6 +2342,7 @@ class Player {
       this.hand.reset();
       this.deck.reset();
       this.deck.initializeFromID(this.deck_data.cards, this);
+      this.preShuffled = false;
 
       this.health = maxhealth;
       this.total = 0;
@@ -2476,6 +2545,9 @@ class Player {
   // Handles end of turn visuals and behavior, then notifies the game
   endTurn() {
     try {
+      try {
+        ErrorCatcher.softLock.moveStartedAt = 0;
+      } catch (_) {}
       if (!this.passed && !this.canPlay()) this.setPassed(true);
       if (this === player_me) {
         document.getElementById("pass-button").classList.add("noclick");
@@ -2578,9 +2650,15 @@ class Player {
               try {
                 var now = Date.now();
                 var handData = await serializeCards(player_me.hand.cards);
+                var deckData = packDeck(player_me.deck.cards);
+                musterLog = [];
                 console.log("HandData", handData);
+                try {
+                  ErrorCatcher.softLock.moveStartedAt = Date.now();
+                } catch (_) {}
                 await this.activateLeader();
                 var handData_after = await serializeCards(player_me.hand.cards);
+                var deckData_after = packDeck(player_me.deck.cards);
                 console.log("HandData post", handData_after);
                 await comp_and_send(
                   socket,
@@ -2589,6 +2667,9 @@ class Player {
                     player: this.id,
                     isMeHand: handData,
                     HandMePost: handData_after,
+                    deckPre: deckData,
+                    deckPost: deckData_after,
+                    muster: musterLog,
                   }),
                 );
                 await sleep(100);
@@ -4684,6 +4765,10 @@ class Game {
       );
     }
     console.log("End game start hannd size", gamestart_thishandsize);
+    // rematches skip the ready button, so shuffle here for those
+    if (!player_me.preShuffled)
+      await applyServerShuffle(gamestart_thishandsize);
+    player_me.preShuffled = false;
     await Promise.all(
       [...Array(gamestart_thishandsize).keys()].map(async () => {
         await player_me.deck.draw(player_me.hand);
@@ -4895,8 +4980,8 @@ class Game {
       socket,
       JSON.stringify({
         type: "initial_reDraw",
-        hand: removeCircularReferences(player_me.hand.cards),
-        deck: removeCircularReferences(player_me.deck.cards),
+        hand: serializeCards(player_me.hand.cards),
+        deck: serializeCards(player_me.deck.cards),
       }),
     );
     // hidden again by the server's "start" message
@@ -6993,6 +7078,8 @@ class UI {
     if (CardFlipFx.isBusy()) return;
     extraJSON = extraJSON;
     var handData = await serializeCards(player_me.hand.cards);
+    var deckData = packDeck(player_me.deck.cards);
+    musterLog = [];
     console.log("HandData", handData);
     let row = this.lastRow;
     let pCard = this.previewCard;
@@ -7002,19 +7089,23 @@ class UI {
       this.showPreview(card);
     } else if (pCard.isDecoy) {
       const nomeColuna = this.lastRow.elem_parent.id;
-      const playedCard = removeCircularReferences(this.previewCard);
-      const targetCard = removeCircularReferences(card);
+      const playedCard = slimCard(this.previewCard);
+      const targetCard = slimCard(card);
       // targetCard.animate("horn"); //Uncaught (in promise) TypeError: targetCard.animate is not a function at UI.selectCard
 
       //console.log("You played the card", this.previewCard)
       //comp_and_send(socket, JSON.stringify({ type: "play", player: playerId, card: playedCard, row: nomeColuna, target: targetCard, isMeHand: handData }));
 
       this.hidePreview(card);
+      try {
+        ErrorCatcher.softLock.moveStartedAt = Date.now();
+      } catch (_) {}
       this.enablePlayer(false);
       var now = Date.now();
       board.toHand(card, row);
       await board.moveTo(pCard, row, pCard.holder.hand);
       var handData_after = await serializeCards(player_me.hand.cards);
+      var deckData_after = packDeck(player_me.deck.cards);
       console.log("HandData_after", handData);
       console.log("You played the card", this.previewCard);
       comp_and_send(
@@ -7029,6 +7120,9 @@ class UI {
           doppler: it_is_me_an_doppler,
           isMeHand: handData,
           HandMePost: handData_after,
+          deckPre: deckData,
+          deckPost: deckData_after,
+          muster: musterLog,
         }),
       );
       it_is_me_an_doppler = null;
@@ -7048,6 +7142,8 @@ class UI {
     if (opponentCard === null && CardFlipFx.isBusy()) return;
     extraJSON = extraJSON;
     var handData = await serializeCards(player_me.hand.cards);
+    var deckData = packDeck(player_me.deck.cards);
+    musterLog = [];
     console.log("HandData", handData);
     this.lastRow = row;
 
@@ -7060,9 +7156,7 @@ class UI {
       this.lastRow.elem.id === "weather"
         ? this.lastRow.elem.id
         : this.lastRow.elem_parent.id;
-    const playedCard = removeCircularReferences(
-      this.previewCard || opponentCard,
-    );
+    const playedCard = slimCard(this.previewCard || opponentCard);
 
     console.log("You played the card", this.previewCard);
     if (this.previewCard.isDecoy) return;
@@ -7072,6 +7166,9 @@ class UI {
     let card = this.previewCard || opponentCard;
     let holder = card.holder;
     this.hidePreview();
+    try {
+      ErrorCatcher.softLock.moveStartedAt = Date.now();
+    } catch (_) {}
     this.enablePlayer(false);
     var now = Date.now();
     if (card.isScorch) {
@@ -7089,6 +7186,7 @@ class UI {
       }
     }
     var handData_after = await serializeCards(player_me.hand.cards);
+    var deckData_after = packDeck(player_me.deck.cards);
     console.log("HandData_after", handData_after);
     comp_and_send(
       socket,
@@ -7102,6 +7200,9 @@ class UI {
         iceshock: iceshock_pick_out,
         isMeHand: handData,
         HandMePost: handData_after,
+        deckPre: deckData,
+        deckPost: deckData_after,
+        muster: musterLog,
       }),
     );
     iceshock_pick_out = null;
@@ -9501,6 +9602,7 @@ class DeckMaker {
 
   // Verifies current deck, creates the players and their decks, then starts a new game
   async startNewGame() {
+    if (this.shuffling) return;
     if (!twoPlayersConnected) {
       console.warn("Cannot start game: waiting for second player.");
       showTooltip(getUiStrng("no_op_start"));
@@ -9573,6 +9675,47 @@ class DeckMaker {
       ),
       me_deck,
     );
+    // shuffle before saying "ready", so the game never starts while one of us still waits
+    let handsize =
+      thishandsize -
+      (player_me.leader.abilities[0] === "nilf_drawmaster"
+        ? nilfard_drawmaster.cardban
+        : 0);
+    if (player_me.leader.abilities.includes("gaunter_neutral_leader"))
+      handsize = Math.floor(handsize * (1 + gaunter_lider.extra_cards));
+    this.shuffling = true;
+    // moving squares right away, so the first press is visibly registered
+    const readyBtn = document.getElementById("session-start-control");
+    if (!document.getElementById("ready-dots-style")) {
+      const st = document.createElement("style");
+      st.id = "ready-dots-style";
+      st.textContent =
+        ".ready-squares{display:inline-flex;gap:.35em;vertical-align:middle}" +
+        ".ready-squares i{display:block;box-sizing:border-box;width:.6em;height:.6em;border:2px solid #000;animation:ready-square 1s infinite ease-in-out}" +
+        ".ready-squares i:nth-child(2){animation-delay:.15s}" +
+        ".ready-squares i:nth-child(3){animation-delay:.3s}" +
+        "@keyframes ready-square{0%,100%{transform:scale(.6);opacity:.3}50%{transform:scale(1);opacity:1}}";
+      document.head.appendChild(st);
+    }
+    readyBtn.innerHTML =
+      '<span class="ready-squares"><i></i><i></i><i></i></span>';
+    try {
+      await applyServerShuffle(handsize);
+      player_me.preShuffled = true;
+    } finally {
+      readyBtn.textContent = getTranslation(
+        "ui.mmenu.session-start-control_ready",
+      );
+      this.shuffling = false;
+    }
+    // the opponent may have left while we waited
+    if (!twoPlayersConnected) {
+      customizationElem.classList.remove("noclick");
+      document
+        .getElementById("session-start-control")
+        .classList.remove("ready");
+      return;
+    }
     SecretSanta.meAgreed = isSecretSantaActive(Clock.date() ?? new Date());
     comp_and_send(
       socket,
@@ -9902,6 +10045,12 @@ function sleepUntil(predicate, ms) {
 }
 
 // Remove circular references to create JSON.
+function slimCard(card) {
+  if (!card) return null;
+  const { filename, isDecoy, isScorch } = card;
+  return { filename, isDecoy, isScorch };
+}
+
 function removeCircularReferences(obj) {
   const seen = new WeakSet();
   return JSON.parse(

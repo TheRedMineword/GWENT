@@ -35,6 +35,10 @@ const IGNORE_PATTERNS = [
   "discord_cards_array",
   "resync_contnet",
   "resync_now_apply",
+  "musterLog",
+  "musterQueue",
+  "OpSync.*",
+  "ErrorCatcher.opSync.*",
   "knowissuescript",
   "youtubeInitializing",
   "STRNG_base",
@@ -212,6 +216,7 @@ const IGNORE_PATTERNS = [
   "iceshock_pick_in",
   "iceshock_playing_card",
   "iceshock_conf",
+  "shuffle_conf",
 
   "_sfxCtx",
   "SFX_MAX_VOLUME",

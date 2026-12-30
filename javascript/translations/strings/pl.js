@@ -551,7 +551,7 @@ STRNG["pl"] = {
   syndicate: {
     name: "Syndykat",
     description:
-      "Rozpoczyna grę z kartą Morale na planszy.\nMoże tworzyć talię z niedowódczych kart frakcji: Cesarstwa Nilfgaardu, Scoia'tael, Skellige, Syndykatu oraz Królestwa Nieba."
+      "Rozpoczyna grę z kartą Wysokich Morali na planszy.\nMoże tworzyć talię z niedowódczych kart frakcji: Cesarstwa Nilfgaardu, Scoia'tael, Skellige, Syndykatu oraz Królestwa Nieba."
   },
 
   sky: {
@@ -1195,7 +1195,7 @@ styleguide: "Days of Style Guide",
       "toussaint-decoy-cancelled":
         "Zdolność Dowódcy Toussaint użyta:\nZdolność Manekina do Ćwiczeń anulowana na resztę rundy.", // Wrong Gwent not used
       lyria_rivia:
-        "Zdolność frakcji Lyria & Rivia użyta:\nEfekt Wysokie Morale nałożony na cały rząd.", // Wrong Gwent not used
+        "Zdolność frakcji Lyria & Rivia użyta:\nEfekt Wysokich Morali nałożony na cały rząd.", // Wrong Gwent not used
       zerrikania:
         "Zdolność frakcji Zerrikania użyta:\nJednostka została przywrócona ze stosu kart odrzuconych.", // Wrong Gwent not used
       "coin-false_player-me": "Pominąłeś swoją turę",
@@ -1722,8 +1722,9 @@ ui_error_strings: {
   "opsync": {
     title: "Wykryto Desynchronizację Gry",
     text: "Twoja gra uległa awarii, a Twoja gra i gra przeciwnika pokazują teraz zupełnie różne rzeczy (np. inną rundę albo oboje myślicie, że to Wasza tura). Mecz może być zablokowany dla was obu.",
-    ask: "Czy chcesz wywołać softlock? Mecz zostanie anulowany dla obu graczy.",
-    btn_softlock: "Wywołaj Softlock",
+    text_scan: "Twoja gra i gra przeciwnika pokazują różne rzeczy (na przykład inny wynik). Mecz mógł się rozsynchronizować.",
+    ask: "Czy chcesz wywołać SoftLock? Mecz zostanie anulowany dla obu graczy.",
+    btn_softlock: "Wywołaj SoftLock",
     btn_keep: "Gram Dalej",
     wait: "%s s",
     diff: "Różnice: %s"
@@ -1735,7 +1736,7 @@ ui_error_strings: {
     reasons: {
       fall: "Wiadomość serwera: \"%s\", Gra Anulowana",
       server_update: "Gra Anulowana; Gra została zaktualizowana i wszystkie klienty zostaną zmuszone do restartu",
-      softlock: "Detektor Bezgłowego Kurczaka anulował grę!\n D.B.K. wykrył możliwy softlock w jednym z graczy po crashu!\n\nGra musiała zostać anulowana jako odpowiedź na prośbę klienta."
+      softlock: "Detektor Bezgłowego Kurczaka anulował grę!\n D.B.K. wykrył możliwy SoftLock w jednym z graczy po crashu!\n\nGra musiała zostać anulowana jako odpowiedź na prośbę klienta."
     },
     returncoin: "Powrót do personalizacji za"
   },

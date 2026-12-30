@@ -153,7 +153,7 @@ const CLIENT_RELAY_TYPES = new Set([
   "medicDraw", "medicrevivedata", "weatherDraw",
   "addCardHand", "removeCardHand", "containerClosed",
   "SpecialAbility", "bucket_this", "scoiataelStart",
-  "leaveSession", "op_error", "op_error_state"
+  "leaveSession", "op_error", "op_error_state", "op_scan", "op_scan_state"
 ]);
 // types that carry identity; in a duel the identity comes from the server only
 const DUEL_IDENTITY_TYPES = new Set(["MyName", "MyPfp", "YourNamePls"]);
@@ -163,7 +163,7 @@ const RELAY_MAX_PFP_ID = 64;
 
 const OPSTATE_INT_FIELDS = [
   "round", "rounds", "myPassed", "opPassed", "myHand", "opHand",
-  "board", "myHealth", "opHealth", "myTotal", "opTotal",
+  "board", "myHealth", "opHealth", "myTotal", "opTotal", "myDeck", "opDeck",
 ];
 const OPERR_MIN_GAP_MS = 3000;
 const OPERR_RECHECK_GAP_MS = 1000; // follow-up checks (n > 0) of the same crash
@@ -183,15 +183,22 @@ function sanitizeOpState(st) {
 function sanitizeOpError(ws, data) {
   const now = Date.now();
   const n = Number.isInteger(data.n) ? Math.max(0, Math.min(9, data.n)) : 0;
-  const key = (data.type === "op_error" ? "_opErrAt" : "_opErrStateAt") + (n > 0 ? "Re" : "");
+  const key = "_" + data.type + (n > 0 ? "Re" : "");
   const gap = n > 0 ? OPERR_RECHECK_GAP_MS : OPERR_MIN_GAP_MS;
-  if (ws[key] && now - ws[key] < gap) return null;
-  ws[key] = now;
+  const drop = (why) => {
+    if (data.type.startsWith("op_scan"))
+      console.log(`[OPSCAN] dropped ${data.type} from ${ws.playerId} n=${n}: ${why}`);
+    return null;
+  };
+  if (ws[key] && now - ws[key] < gap) return drop(`sent again within ${gap}ms`);
   const eid = typeof data.eid === "string" && /^[A-Za-z0-9]{4,16}$/.test(data.eid) ? data.eid : null;
   const state = sanitizeOpState(data.state);
-  if (!eid || !state) return data.type === "op_error" ? { type: "op_error" } : null;
-  if (data.type === "op_error") return { type: "op_error", eid, n, state };
-  return { type: "op_error_state", eid, n, state, diverged: data.diverged === true };
+  if (!eid || !state)
+    return data.type === "op_error" ? { type: "op_error" } : drop(!eid ? "bad eid" : "no state");
+  // only a packet that gets forwarded starts the cooldown
+  ws[key] = now;
+  if (data.type === "op_error" || data.type === "op_scan") return { type: data.type, eid, n, state };
+  return { type: data.type, eid, n, state, diverged: data.diverged === true };
 }
 
 // returns the (possibly sanitised) packet to forward, or null to drop it
@@ -229,8 +236,72 @@ function sanitizeRelay(ws, data, session) {
         data.id.startsWith("discord_icon!"))) return { type: "MyPfp", id: null };
     return { type: "MyPfp", id: data.id };
   }
-  if (data.type === "op_error" || data.type === "op_error_state") return sanitizeOpError(ws, data);
+  if (["op_error", "op_error_state", "op_scan", "op_scan_state"].includes(data.type)) return sanitizeOpError(ws, data);
   return data;
+}
+
+const lossStreaks = new Map();
+const LOSS_STREAK_TTL = 24 * 60 * 60 * 1000;
+intervals.push(setInterval(() => {
+  const cutoff = Date.now() - LOSS_STREAK_TTL;
+  for (const [id, entry] of lossStreaks) {
+    if (entry.timestamp < cutoff) lossStreaks.delete(id);
+  }
+}, 10 * 60 * 1000));
+
+function recordLossStreak(session, winnerId) {
+  if (!isMatchSession(session) || session.pityRecorded) return;
+  const ids = session.players.map((p) => p.playerId);
+  session.pityRecorded = true;
+  if (!ids.includes(winnerId)) return;
+  for (const id of ids) {
+    const losses = id === winnerId ? 0 : (lossStreaks.get(id)?.losses || 0) + 1;
+    lossStreaks.set(id, { losses, timestamp: Date.now() });
+  }
+}
+
+// cards: [{ f: filename, s: strength, h: hero, a: [abilities] }]
+// Returns the new deck order as indexes into that list.
+function shuffleOrder(cards, { handsize, shuffle, pity, losses }) {
+  const order = cards.map((_, i) => i);
+  if (shuffle) {
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = crypto.randomInt(0, i + 1);
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+  }
+
+  const after = Number(pity?.after) || 0;
+  let boost = 0;
+  if (pity?.use && losses >= after) {
+    boost = Math.min(1, Number(pity.max) || 0, (losses - after + 1) * (Number(pity.step) || 0));
+  }
+
+  const value = (i) =>
+    (Number(cards[i]?.s) || 0) + (cards[i]?.h ? 8 : 0) + (cards[i]?.a?.length ? 3 : 0);
+  const hand = Math.max(0, Math.min(order.length, Math.floor(Number(handsize)) || 0));
+  const rest = order.length - hand;
+  for (let i = 0; i < hand && rest > 0; i++) {
+    if (crypto.randomInt(0, 1000000) / 1000000 >= boost) continue;
+    const j = hand + crypto.randomInt(0, rest);
+    if (value(order[j]) > value(order[i])) [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
+function shuffleInfo(ws, data = {}) {
+  const session = ws.sessionId && sessions[ws.sessionId];
+  if (session) session.pityRecorded = false;
+  const losses = lossStreaks.get(ws.playerId)?.losses || 0;
+  const reply = { type: "shuffleInfo", req: data.req, losses };
+  const { cards } = data;
+  if (Array.isArray(cards) && cards.length <= 500) {
+    reply.order = shuffleOrder(cards, { ...data, losses });
+  } else {
+    // older clients send no cards and shuffle from a seed
+    reply.seed = crypto.randomInt(1, 2 ** 31);
+  }
+  return reply;
 }
 
 const ADMIN_ENDPOINT_LOGIN = process.env.ADMIN_ENDPOINT_LOGIN;
@@ -2926,6 +2997,13 @@ if (data.type === "headlesschicken__softlock") {
   return;
 }
 
+if (data.type === "shuffleRequest") {
+  comp_and_send(ws, shuffleInfo(ws, data));
+  return;
+}
+
+if (data.type === "matchResult") recordLossStreak(sessions[ws.sessionId], data.winner_id);
+
 if (data.type === "matchResult") dcduel.onMatchResult(ws, data);
 
 if (data.type === "matchResult" && dcapi) {
@@ -2948,6 +3026,9 @@ if (data.type === "discord_dm_me") {
 }
 
     // Relay messages to the other player in the same session (allowlist, see CLIENT_RELAY_TYPES)
+    if (String(data.type).startsWith("op_scan") && !sessions[ws.sessionId])
+      console.log(`[OPSCAN] dropped ${data.type} from ${ws.playerId}: not in a session`);
+
     if (ws.sessionId && sessions[ws.sessionId]) {
       const relaySession = sessions[ws.sessionId];
       const packet = sanitizeRelay(ws, data, relaySession);

@@ -6,6 +6,41 @@ function serializeCards(cards) {
   }));
 }
 
+function deckHash(cards) {
+  return fasthash(cards.map((c) => c.filename).join("|"));
+}
+
+function packDeck(cards) {
+  const index = new Map();
+  const o = cards.map((c) => {
+    if (!index.has(c.filename)) index.set(c.filename, index.size);
+    return index.get(c.filename);
+  });
+  return { f: [...index.keys()], o, h: deckHash(cards) };
+}
+
+function setOpDeck(packed) {
+  if (!packed) return;
+  try {
+    const deck = player_op.deck;
+    if (deckHash(deck.cards) === packed.h) return;
+    console.warn("[DECKSYNC] opponent deck mirror differed, rebuilding");
+    const cards = deserializeCards(
+      packed.o.map((i) => ({ filename: packed.f[i] })),
+      player_op,
+    );
+    deck.elem.querySelectorAll(".deck-card").forEach((e) => e.remove());
+    deck.cards = [];
+    for (const card of cards) {
+      deck.cards.push(card);
+      deck.addCardElement();
+    }
+    deck.resize();
+  } catch (e) {
+    console.error("[DECKSYNC] failed", e);
+  }
+}
+
 async function toSafeJSON(obj) {
   const seen = new WeakSet();
 

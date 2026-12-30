@@ -407,12 +407,7 @@ var ability_dict = {
       let cardName =
         i === -1 ? card.name_muster : card.name_muster.substring(0, i);
       let pred = (c) => c.name_muster.startsWith(cardName);
-      let units = card.holder.hand
-        .getCards(pred)
-        .map((x) => [card.holder.hand, x])
-        .concat(
-          card.holder.deck.getCards(pred).map((x) => [card.holder.deck, x]),
-        );
+      let units = takeMusterCards(card, pred);
       if (units.length === 0) return;
       await card.animate("muster");
       await Promise.all(
@@ -3696,3 +3691,46 @@ const FogOfWar = {
     return anim;
   },
 };
+
+var musterLog = [];
+var musterQueue = null;
+
+function takeMusterCards(card, pred) {
+  const holder = card.holder;
+  const at =
+    holder === player_op && musterQueue
+      ? musterQueue.findIndex((e) => e.by === card.filename)
+      : -1;
+
+  if (at === -1) {
+    const units = holder.hand
+      .getCards(pred)
+      .map((x) => [holder.hand, x])
+      .concat(holder.deck.getCards(pred).map((x) => [holder.deck, x]));
+    if (holder === player_me) {
+      const picks = units.map(([src, c]) => ({
+        from: src === holder.hand ? "hand" : "deck",
+        filename: c.filename,
+      }));
+      musterLog.push({ by: card.filename, picks });
+      console.log("[MUSTER] picked", card.filename, picks);
+    }
+    return units;
+  }
+
+  const [entry] = musterQueue.splice(at, 1);
+  console.log("[MUSTER] opponent picked", card.filename, entry.picks);
+  return entry.picks
+    .map(({ from, filename }) => {
+      const first = from === "hand" ? holder.hand : holder.deck;
+      const second = first === holder.hand ? holder.deck : holder.hand;
+      for (const src of [first, second]) {
+        const found = src.getCard((c) => c.filename === filename);
+        if (found) return [src, found];
+      }
+      console.warn("[MUSTER] missing in mirror, creating", filename);
+      const made = cardFromFilename(filename, holder);
+      return made ? [first, made] : null;
+    })
+    .filter(Boolean);
+}

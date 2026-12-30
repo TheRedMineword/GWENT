@@ -72,6 +72,8 @@ let error_strings = {
   opsync: {
     title: "Game Desync Detected",
     text: "Your game crashed, and your game and your opponent's game now show very different things (for example a different round, or both of you think it is your own turn). The match may be stuck for both of you.",
+    text_scan:
+      "Your game and your opponent's game show different things (for example a different score). The match may be out of sync.",
     ask: "Do you want to call a soft lock? The match will be cancelled for both players.",
     btn_softlock: "Call Soft Lock",
     btn_keep: "Keep Playing",
@@ -243,9 +245,12 @@ const ERRORS_KEY = "game_errors";
     },
     lastActivity: Date.now(),
     lastInbound: 0,
+    moveStartedAt: 0,
     lastOutGame: 0, // last game message WE sent (play / pass / ...)
     crash: null, // { at, turn: "me"|"op"|"?", canAct } snapshot taken at the crash
     lastProgress: Date.now(),
+    lastChange: 0, // last real board change, used by OpSync.quiet()
+    changeSig: "",
     sig: "",
     suspectedAt: 0,
     severe: false,
@@ -259,10 +264,17 @@ const ERRORS_KEY = "game_errors";
     activity(kind, type) {
       const now = Date.now();
       this.lastActivity = now;
+      if (["play", "useLeader", "pass"].includes(type)) {
+        this.moveStartedAt = 0;
+        try {
+          if (OpSync.dlg?.scan) OpSync.cancel();
+        } catch (_) {}
+      }
       if (kind === "in") {
         if (
           type !== "op_error" &&
           type !== "op_error_state" &&
+          !String(type).startsWith("op_scan") &&
           type !== "update_stalemate_restart"
         )
           this.lastInbound = now;
@@ -270,6 +282,7 @@ const ERRORS_KEY = "game_errors";
         if (
           type !== "op_error" &&
           type !== "op_error_state" &&
+          !String(type).startsWith("op_scan") &&
           type !== "headlesschicken__softlock"
         )
           this.lastOutGame = now;
@@ -416,6 +429,12 @@ const ERRORS_KEY = "game_errors";
       // not in a match: nothing to watch, and re-arm for the next match
       if (!inGame) return this.reset();
       if (this.fired) return;
+
+      const current = this.progressSig();
+      if (current !== this.changeSig) {
+        this.changeSig = current;
+        this.lastChange = now;
+      }
 
       // tab in background or connection being restored: not a soft lock
       const offline =
@@ -1001,12 +1020,18 @@ textarea.__ec_in{resize:vertical;min-height:90px}
       guardMs: 600, // and a click right after they wake up is still ignored
       cooldownMs: 60000, // after an answer, do not ask again for this long
       pendingMs: 10000, // how long ONE check waits for the opponent's answer
+      scanMinMs: 150000,
+      scanMaxMs: 270000,
+      quietMs: 15000,
+      moveMaxMs: 180000,
+      scanRetryMs: 15000,
       softDiffs: 2, // soft difference groups needed to count as diverged (hand size is ignored: it is synced on play)
     },
     pending: null, // { eid, at, n } the crash we announced, n = current check (0-based)
     recheckTimer: null,
     askedAt: 0,
     dlg: null, // { close() }
+    ignored: false,
 
     _num(f) {
       try {
@@ -1035,6 +1060,8 @@ textarea.__ec_in{resize:vertical;min-height:90px}
         opHealth: n(() => player_op.health),
         myTotal: n(() => player_me.total),
         opTotal: n(() => player_op.total),
+        myDeck: n(() => player_me.deck.cards.length),
+        opDeck: n(() => player_op.deck.cards.length),
       };
     },
 
@@ -1063,12 +1090,11 @@ textarea.__ec_in{resize:vertical;min-height:90px}
         soft.push("passed");
       // hand sizes are NOT compared: they can differ for a moment and are
       // synced by the clients when the card is played
-      if (
-        differ(a.board, b.board) ||
-        differ(a.myTotal, b.opTotal) ||
-        differ(a.opTotal, b.myTotal)
-      )
-        soft.push("board");
+      if (differ(a.myTotal, b.opTotal) || differ(a.opTotal, b.myTotal))
+        hard.push("score");
+      if (differ(a.board, b.board)) soft.push("board");
+      if (differ(a.myDeck, b.opDeck) || differ(a.opDeck, b.myDeck))
+        soft.push("deck");
       if (differ(a.myHealth, b.opHealth) || differ(a.opHealth, b.myHealth))
         soft.push("health");
 
@@ -1081,6 +1107,49 @@ textarea.__ec_in{resize:vertical;min-height:90px}
 
     _send(obj) {
       comp_and_send(socket, JSON.stringify(obj));
+    },
+
+    quiet() {
+      const now = Date.now();
+      const { quietMs, moveMaxMs } = this.cfg;
+      if (SoftLock.moveStartedAt && now - SoftLock.moveStartedAt < moveMaxMs)
+        return false;
+      const last = Math.max(
+        SoftLock.lastChange,
+        SoftLock.lastInbound,
+        SoftLock.lastOutGame,
+      );
+      return now - last >= quietMs;
+    },
+
+    scan() {
+      if (!SoftLock.cfg.inGame()) {
+        this.ignored = false;
+        return true;
+      }
+      if (
+        this.pending?.scan &&
+        Date.now() - this.pending.at > this.cfg.pendingMs
+      )
+        this.pending = null;
+      if (this.ignored || this.pending || this.dlg || SoftLock.fired)
+        return false;
+      if (document.hidden || socket?.idle || !this.quiet()) return false;
+      this.pending = { eid: randomEid(), at: Date.now(), n: 0, scan: true };
+      this._sendCheck();
+      return true;
+    },
+
+    scheduleScan(delay) {
+      const { scanMinMs, scanMaxMs, scanRetryMs } = this.cfg;
+      const wait = delay ?? scanMinMs + Math.random() * (scanMaxMs - scanMinMs);
+      setTimeout(() => {
+        let done = true;
+        try {
+          done = this.scan();
+        } catch (_) {}
+        this.scheduleScan(done ? undefined : scanRetryMs);
+      }, wait);
     },
 
     // called when OUR crash window opens: starts check 1 of `cfg.checks`
@@ -1100,14 +1169,23 @@ textarea.__ec_in{resize:vertical;min-height:90px}
       } catch (_) {}
       this._send(
         state
-          ? { type: "op_error", eid: p.eid, n: p.n, state }
-          : { type: "op_error" },
+          ? { type: p.scan ? "op_scan" : "op_error", eid: p.eid, n: p.n, state }
+          : { type: p.scan ? "op_scan" : "op_error" },
       );
     },
 
     // the OPPONENT crashed: tell them whether our game looks different
-    onOpError(data) {
+    onOpError(data, replyType = "op_error_state") {
       if (!data || typeof data.eid !== "string" || !data.state) return; // legacy bare op_error
+      if (replyType === "op_scan_state" && !this.quiet()) {
+        console.log("[OPSCAN] received, not answering", {
+          secondsSinceBoardChange: (Date.now() - SoftLock.lastChange) / 1000,
+          secondsSinceMoveStarted: SoftLock.moveStartedAt
+            ? (Date.now() - SoftLock.moveStartedAt) / 1000
+            : null,
+        });
+        return;
+      }
       const mine = this.snapshot();
       const res = this.compare(mine, data.state);
       try {
@@ -1117,7 +1195,7 @@ textarea.__ec_in{resize:vertical;min-height:90px}
         ]);
       } catch (_) {}
       this._send({
-        type: "op_error_state",
+        type: replyType,
         eid: data.eid,
         n: Number.isInteger(data.n) ? data.n : 0,
         state: mine,
@@ -1131,6 +1209,10 @@ textarea.__ec_in{resize:vertical;min-height:90px}
       if (!p || !data || data.eid !== p.eid || !data.state) return;
       if ((Number.isInteger(data.n) ? data.n : 0) !== p.n) return; // stale answer
       if (Date.now() - p.at > this.cfg.pendingMs) return;
+      if (p.scan && !this.quiet()) {
+        this.pending = null;
+        return;
+      }
       const res = this.compare(this.snapshot(), data.state);
       const both = res.diverged && data.diverged === true;
       try {
@@ -1161,7 +1243,7 @@ textarea.__ec_in{resize:vertical;min-height:90px}
         return;
       }
       this.pending = null;
-      this.ask(res);
+      this.ask({ ...res, scan: p.scan });
     },
 
     cancel() {
@@ -1189,7 +1271,7 @@ textarea.__ec_in{resize:vertical;min-height:90px}
         <div id="__ec_askbox" tabindex="-1" role="alertdialog" aria-modal="true">
           <div id="__ec_asktitle">${esc(t.title)}</div>
           <div id="__ec_askbody">
-            <div>${esc(t.text)}</div>
+            <div>${esc(res.scan ? t.text_scan || t.text : t.text)}</div>
             ${diff ? `<div class="__ec_small">${esc(String(t.diff).replace("%s", diff))}</div>` : ""}
             <div style="margin-top:12px"><b>${esc(t.ask)}</b></div>
           </div>
@@ -1256,7 +1338,7 @@ textarea.__ec_in{resize:vertical;min-height:90px}
         overlay.remove();
         this.dlg = null;
       };
-      this.dlg = { close };
+      this.dlg = { close, scan: !!res.scan };
 
       const click = (fn) => (ev) => {
         if (done || !armedAt || keep.disabled) return;
@@ -1267,6 +1349,7 @@ textarea.__ec_in{resize:vertical;min-height:90px}
         fn();
       };
       keep.onclick = click(() => {
+        if (res.scan) this.ignored = true;
         try {
           pushLog("warn", ["[OpSync] player chose to keep playing"]);
         } catch (_) {}
@@ -1296,6 +1379,7 @@ textarea.__ec_in{resize:vertical;min-height:90px}
   }
 
   ErrorCatcher.opSync = OpSync;
+  OpSync.scheduleScan();
   window.OpSync = OpSync;
 
   // ---------------------------------------------------------------------------
@@ -2211,6 +2295,80 @@ window.BREnv =
       })),
     });
 
+    const SECRET_KEY =
+      /token|secret|passw|auth|cookie|session|credential|api_?key/i;
+    const safe = (value, depth = 5, stack = new Set()) => {
+      if (value === null || typeof value === "boolean") return value;
+      if (typeof value === "number")
+        return Number.isFinite(value) ? value : String(value);
+      if (typeof value === "string")
+        return value.replace(/<[^<>]*>/g, "").slice(0, 200);
+      if (typeof value !== "object") return undefined;
+      if (typeof Node !== "undefined" && value instanceof Node)
+        return undefined;
+      if (typeof Card === "function" && value instanceof Card)
+        return get(
+          () =>
+            `${value.filename} p=${value.power} ${value.holder?.tag ?? "?"}`,
+        );
+      if (stack.has(value)) return "[circular]";
+      if (depth <= 0) return "[deep]";
+      stack.add(value);
+      let out;
+      if (Array.isArray(value) || value instanceof Set)
+        out = Array.from(value)
+          .slice(0, 500)
+          .map((v) => safe(v, depth - 1, stack));
+      else {
+        out = {};
+        const entries =
+          value instanceof Map ? Array.from(value) : Object.keys(value);
+        for (const e of entries.slice(0, 80)) {
+          const k = String(value instanceof Map ? e[0] : e);
+          if (SECRET_KEY.test(k)) continue;
+          let v;
+          try {
+            v = safe(value instanceof Map ? e[1] : value[k], depth - 1, stack);
+          } catch (_) {
+            continue;
+          }
+          if (v !== undefined) out[k] = v;
+        }
+      }
+      stack.delete(value);
+      return out;
+    };
+
+    const gameState = () => {
+      const sections = {
+        player_me: () => player_me,
+        player_op: () => player_op,
+        board: () => board.row.map((r) => r.cards),
+        weather: () => weather.cards,
+        muster: () => ({ log: musterLog, queue: musterQueue }),
+        game: () => game,
+        bucket_player: () => player_board,
+        bucket: () => Bucket,
+        opSync: () => ({
+          pending: OpSync.pending,
+          ignored: OpSync.ignored,
+          mine: OpSync.snapshot(),
+        }),
+      };
+      const out = {};
+      let left = 120000;
+      for (const [name, read] of Object.entries(sections)) {
+        const v = get(() => safe(read()));
+        const size = get(() => JSON.stringify(v).length, 0);
+        if (size > left) out[name] = `[left out: ${size} chars]`;
+        else {
+          out[name] = v;
+          left -= size;
+        }
+      }
+      return out;
+    };
+
     const collectSync = () => ({
       browser: browser(),
       features: features(),
@@ -2220,7 +2378,7 @@ window.BREnv =
         connection: get(() => navigator.connection.effectiveType),
         visibility: get(() => document.visibilityState),
       },
-      game: gameVars(),
+      game: { ...gameVars(), state: gameState() },
     });
 
     return { gameVars, collectSync, collect: async () => collectSync() };

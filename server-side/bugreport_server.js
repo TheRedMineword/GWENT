@@ -301,9 +301,9 @@ function mount({ router, express, getClientIp, originMatches, intervals, env = p
     if (dc) return { discord: dc[1] };
     return { other: v };
   }
-  function cleanBrowser(b) {
+  function cleanBrowser(b, max = 60000) {
     if (!b || typeof b !== "object") return null;
-    try { const s = JSON.stringify(b); return s.length > 60000 ? null : JSON.parse(s); } catch (_) { return null; }
+    try { const s = JSON.stringify(b); return s.length > max ? null : JSON.parse(s); } catch (_) { return null; }
   }
   const summarizeBrowser = (b) => {
     if (!b) return "not provided";
@@ -388,7 +388,7 @@ function mount({ router, express, getClientIp, originMatches, intervals, env = p
 
       const error = cleanError(b.error);
       const browser = cleanBrowser(b.browser);
-      const gameVars = cleanBrowser(b.game_vars);
+      const gameVars = cleanBrowser(b.game_vars, 180000);
       const files = [];
       let img = null, logs = null, contact = {}, password = null, metaBuf = null, contactHtml = null, playerSays = "";
       const created = new Date().toISOString();
@@ -413,7 +413,7 @@ function mount({ router, express, getClientIp, originMatches, intervals, env = p
       }
       files.push({ name: "error.json", type: "application/json", data: Buffer.from(jsonFile(error)) });
       if (browser) files.push({ name: "browser.json", type: "application/json", data: Buffer.from(jsonFile(browser)) });
-      if (gameVars) files.push({ name: "game_vars.json", type: "application/json", data: Buffer.from(jsonFile(gameVars)) });
+      if (gameVars) files.push({ name: "game_vars.json", type: "application/json", data: Buffer.from(JSON.stringify(gameVars)) });
       const pd = b.player_data ?? null;
       if (!minimal && pd !== null) files.push({ name: "player_data.json", type: "application/json", data: Buffer.from(jsonFile(pd)) });
 
@@ -465,7 +465,7 @@ function mount({ router, express, getClientIp, originMatches, intervals, env = p
         say(`@@pw=${password}`);
         say(`@@created=${created}`);
         MIRRORS.forEach((m, i) => say(`@@mirror${i + 1}=${m}`));
-        say(`@@contact=${Object.keys(contact).length ? 1 : 0}`);ta
+        say(`@@contact=${Object.keys(contact).length ? 1 : 0}`);
       }
       console.log(`[bug-report] ${reportId} queued (${files.length} files${minimal ? ", minimal" : ""})`);
       finish(`Report ${BRCodec.prettyId(reportId)} added to the queue. Thank you!`);

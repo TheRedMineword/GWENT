@@ -953,6 +953,22 @@ let map_results_color = {
 //turn_skipper_conf.desc = `Let you skip turns, but gives your opponent 50/50 each skip to copy non-hero card from board. You need ${turn_skipper_conf.actiavate} charge to skip turn, you get ${turn_skipper_conf.perTurn} charges per your turn, up to ${turn_skipper_conf.chargeMax} max charge(s) stored!`;
 //d20cloner.desc = `Let you roll D20 for chance to get additional card from board, but what card you can get depends on roll result. Success on even roll. You need ${d20cloner.actiavate} charge to roll dice, you get ${d20cloner.perTurn} charges per your turn, up to ${d20cloner.chargeMax} max charge(s) stored!`;
 
+let shuffle_conf = {
+  // true: the server picks the shuffle seed. false: your game shuffles by itself.
+  server: true,
+  pity: {
+    // Better opening hands after losing several matches in a row.
+    // The server counts the losses, also when "server" above is false.
+    use: true,
+    // Losses in a row before it starts.
+    after: 2,
+    // Chance added per loss from then on (0.15 = 15%), for each card in the hand.
+    step: 0.15,
+    // Highest chance (0 = never, 1 = always try to swap).
+    max: 0.45,
+  },
+};
+
 let card_name_class = {
   foltest_copper: "royal_%g",
   foltest_bronze: "royal_%g",
@@ -1781,6 +1797,8 @@ let ThisDef = {
     powergain: deepClone(powergain),
 
     iceshock_conf: deepClone(iceshock_conf),
+
+    shuffle_conf: deepClone(shuffle_conf),
 
     axii: deepClone(axii),
 
