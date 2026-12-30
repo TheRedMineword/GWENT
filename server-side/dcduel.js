@@ -455,7 +455,18 @@ function onClaim(ws, data) {
         if (isNew) {
           require('./dcapi').notifyRegistered(ws.playerId, p.discordId);
           // the bot owns the UnbelievaBoat token: ask it to sync the inventory
-          dcstate.enqueueEvent({ a: 'registered', dc: p.discordId, gwentid: ws.playerId });
+          const op = d.players[1 - t.slot];
+          dcstate.enqueueEvent({
+            a: 'gwent_duel_registered',
+            dc: p.discordId,
+            gwentid: ws.playerId,
+            username: p.name,
+            duel: d.id,
+            role: t.slot === d.hostSlot ? 'host' : 'guest',
+            opponent: { dc: op.discordId, username: op.name, autoRegister: op.autoRegister, joined: op.claimed },
+            expiresAt: d.expiresAt,
+            at: Date.now(),
+          });
         }
         console.log(`[duel] linked client ${ws.playerId} <-> discord ${p.discordId}`);
       } else {
