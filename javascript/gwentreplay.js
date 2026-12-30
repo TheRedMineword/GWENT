@@ -1093,6 +1093,7 @@
       result: r.result,
       lang: r.lang,
       ost: replay_ost,
+      instruments: replay_instruments,
     };
     let rep = null;
     try {
@@ -1967,6 +1968,111 @@
       renderLog();
     };
     function parseABC(abc) {
+      // Also takes a base64 MIDI file, with or without a data: URI prefix.
+      const b64 = abc.replace(/^\s*data:[^,]*,/, "").replace(/\s+/g, "");
+      if (b64.startsWith("TVRoZA")) return parseMIDI(b64);
+      function parseMIDI(text) {
+        const B = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+        let p = 0;
+        const num = (n) => {
+          let v = 0;
+          while (n--) v = v * 256 + B[p++];
+          return v;
+        };
+        const vlq = () => {
+          let v = 0,
+            c;
+          do {
+            c = B[p++];
+            v = v * 128 + (c & 127);
+          } while (c & 128);
+          return v;
+        };
+        p = 4;
+        const headLen = num(4);
+        num(2);
+        const tracks = num(2),
+          div = num(2);
+        p = 8 + headLen;
+        const notes = [],
+          tempos = [],
+          voices = new Map();
+        for (let tr = 0; tr < tracks && p < B.length; ) {
+          const id = num(4),
+            size = num(4),
+            end = p + size;
+          if (id !== 0x4d54726b) {
+            p = end;
+            continue;
+          }
+          const open = new Map(),
+            program = Array(16).fill(0);
+          let tick = 0,
+            status = 0;
+          while (p < end) {
+            tick += vlq();
+            if (B[p] & 128) status = B[p++];
+            if (status >= 0xf0) {
+              const type = status === 0xff ? B[p++] : null,
+                len = vlq();
+              if (type === 0x51)
+                tempos.push({
+                  tick,
+                  us: B[p] * 65536 + B[p + 1] * 256 + B[p + 2],
+                });
+              p += len;
+              continue;
+            }
+            const kind = status >> 4,
+              ch = status & 15,
+              a = B[p++],
+              b = kind === 12 || kind === 13 ? 0 : B[p++];
+            if (kind === 12) program[ch] = a;
+            if ((kind !== 8 && kind !== 9) || ch === 9) continue; // channel 10 is percussion
+            const key = ch * 128 + a,
+              list = open.get(key) || [];
+            open.set(key, list);
+            if (kind === 9 && b) {
+              const name = tr + ":" + ch;
+              if (!voices.has(name))
+                voices.set(name, { n: voices.size, program: program[ch] });
+              list.push({ from: tick, midi: a, voice: voices.get(name).n });
+            } else {
+              const x = list.shift();
+              if (x) notes.push({ ...x, to: tick });
+            }
+          }
+          p = end;
+          tr++;
+        }
+        tempos.sort((a, b) => a.tick - b.tick);
+        const seconds = (tick) => {
+          if (div & 0x8000) return tick / ((256 - (div >> 8)) * (div & 255));
+          let s = 0,
+            last = 0,
+            us = 500000;
+          for (const t of tempos) {
+            if (t.tick >= tick) break;
+            s += ((t.tick - last) * us) / div / 1e6;
+            last = t.tick;
+            us = t.us;
+          }
+          return s + ((tick - last) * us) / div / 1e6;
+        };
+        const out = notes
+          .map((x) => ({
+            t: seconds(x.from),
+            d: seconds(x.to) - seconds(x.from),
+            midi: x.midi,
+            voice: x.voice,
+          }))
+          .sort((a, b) => a.t - b.t);
+        return {
+          programs: [...voices.values()].map((v) => v.program),
+          length: out.reduce((m, x) => Math.max(m, x.t + x.d), 0),
+          notes: out,
+        };
+      }
       const BASE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 },
         FIFTHS = { F: -1, C: 0, G: 1, D: 2, A: 3, E: 4, B: 5 };
       const MODES = {
@@ -2164,32 +2270,7 @@
           .sort((a, b) => a.t - b.t),
       };
     }
-    const INSTRUMENTS = {
-      guitar: {
-        h: [1, 0.6, 0.45, 0.25, 0.2, 0.1, 0.08],
-        a: 0.004,
-        hold: 0.05,
-        cut: 2800,
-      },
-      violin: {
-        h: [1, 0.5, 0.35, 0.25, 0.2, 0.15, 0.1, 0.08],
-        a: 0.08,
-        hold: 0.85,
-        cut: 3200,
-        vib: 5.5,
-      },
-      piano: { h: [1, 0.4, 0.2, 0.1], a: 0.005, hold: 0.2, cut: 4000 },
-      flute: { h: [1, 0.15, 0.05], a: 0.06, hold: 0.9, cut: 5000, vib: 5 },
-      strings: {
-        h: [1, 0.5, 0.33, 0.25, 0.2, 0.16],
-        a: 0.2,
-        hold: 0.8,
-        cut: 2000,
-      },
-      organ: { h: [1, 0.8, 0, 0.6, 0, 0, 0, 0.4], a: 0.02, hold: 1, cut: 5000 },
-      harp: { h: [1, 0.3, 0.1], a: 0.004, hold: 0.03, cut: 3000 },
-      bass: { h: [1, 0.5, 0.2], a: 0.02, hold: 0.6, cut: 900 },
-    };
+    const INSTRUMENTS = D.instruments;
     const byProgram = (n) =>
       n == null
         ? "piano"
@@ -2727,6 +2808,400 @@
       await idb("readwrite", (s) => s.delete("last"));
   }
   let closeDialog = null;
+  // Console: DEBUG_instrumentplayerhtml() downloads a standalone ABC player and instrument editor.
+  window.DEBUG_instrumentplayerhtml = function () {
+    const src = player.toString(),
+      from = src.indexOf("function parseABC"),
+      to = src.indexOf("const INSTRUMENTS");
+    if (from < 0 || to < from)
+      throw new Error("parseABC not found in player()");
+
+    function app(D, parseABC) {
+      const $ = (id) => document.getElementById(id);
+      const I = D.instruments,
+        o = D.ost;
+      const NEED = [
+        "piano",
+        "guitar",
+        "bass",
+        "violin",
+        "harp",
+        "strings",
+        "organ",
+        "flute",
+      ];
+      const byProgram = (n) =>
+        n == null
+          ? "piano"
+          : n >= 24 && n < 32
+            ? "guitar"
+            : n >= 32 && n < 40
+              ? "bass"
+              : n >= 40 && n < 45
+                ? "violin"
+                : n === 46
+                  ? "harp"
+                  : n >= 48 && n < 56
+                    ? "strings"
+                    : n >= 16 && n < 24
+                      ? "organ"
+                      : n >= 72 && n < 80
+                        ? "flute"
+                        : "piano";
+      const COLORS = [
+        "#e8b44c",
+        "#5ec4b6",
+        "#d9707a",
+        "#8fa8ff",
+        "#a6d46f",
+        "#c68be0",
+      ];
+      let song, ctx, bus, master, verb, voices, muted;
+      let playing = false,
+        pos = 0,
+        t0 = 0,
+        next = 0,
+        loopAt = 0;
+      const speed = () => +$("speed").value;
+      const now = () => {
+        if (!playing) return pos;
+        const t = pos + (ctx.currentTime - t0) * speed();
+        return $("loop").checked ? t % song.length : Math.min(t, song.length);
+      };
+      function setup() {
+        if (ctx) return;
+        ctx = new AudioContext();
+        master = ctx.createGain();
+        const limit = ctx.createDynamicsCompressor();
+        limit.threshold.value = -20;
+        limit.ratio.value = 4;
+        const tame = ctx.createBiquadFilter();
+        tame.frequency.value = 6500;
+        tame.Q.value = 0.3;
+        verb = ctx.createConvolver();
+        const len = Math.floor(ctx.sampleRate * 1.4),
+          ir = ctx.createBuffer(2, len, ctx.sampleRate);
+        for (let c = 0; c < 2; c++) {
+          const d = ir.getChannelData(c);
+          for (let k = 0; k < len; k++)
+            d[k] = (Math.random() * 2 - 1) * (1 - k / len) ** 3;
+        }
+        verb.buffer = ir;
+        const wet = ctx.createGain();
+        wet.gain.value = 0.22;
+        master.connect(tame);
+        tame.connect(limit);
+        tame.connect(verb).connect(wet).connect(limit);
+        limit.connect(ctx.destination);
+        volume();
+      }
+      function volume() {
+        if (master) master.gain.value = +$("vol").value;
+      }
+      function tone(x, when, dur) {
+        const ins = I[voices[x.voice]];
+        if (!ins || muted.has(x.voice)) return;
+        const atk = Math.max(ins.a, 0.012),
+          end = when + Math.max(dur, atk + 0.05),
+          hold = Math.max(ins.hold, 0.001),
+          freq = 440 * 2 ** ((x.midi - 69) / 12),
+          peak = 0.1 * Math.min(1, (700 / freq) ** 0.6);
+        const osc = ctx.createOscillator(),
+          f = ctx.createBiquadFilter(),
+          g = ctx.createGain();
+        osc.setPeriodicWave(
+          ctx.createPeriodicWave(
+            new Float32Array(ins.h.length + 1),
+            new Float32Array([0, ...ins.h]),
+          ),
+        );
+        osc.frequency.value = freq;
+        f.frequency.value = Math.min(ins.cut, Math.max(700, freq * 5));
+        f.Q.value = 0.2;
+        g.gain.setValueAtTime(0, when);
+        g.gain.linearRampToValueAtTime(peak, when + atk);
+        g.gain.exponentialRampToValueAtTime(peak * hold, end);
+        g.gain.linearRampToValueAtTime(0, end + 0.18);
+        if (ins.vib) {
+          const lfo = ctx.createOscillator(),
+            depth = ctx.createGain();
+          lfo.frequency.value = ins.vib;
+          depth.gain.value = freq * 0.005;
+          lfo.connect(depth).connect(osc.frequency);
+          lfo.start(when);
+          lfo.stop(end + 0.23);
+        }
+        osc.connect(f).connect(g).connect(bus);
+        osc.start(when);
+        osc.stop(end + 0.23);
+      }
+      function pump() {
+        if (!playing) return;
+        const horizon = pos + (ctx.currentTime - t0 + 0.5) * speed();
+        for (;;) {
+          if (next >= song.notes.length) {
+            if (!$("loop").checked) break;
+            next = 0;
+            loopAt += song.length;
+          }
+          const x = song.notes[next],
+            at = loopAt + x.t;
+          if (at > horizon) break;
+          const when = t0 + (at - pos) / speed();
+          tone(x, Math.max(when, ctx.currentTime), x.d / speed());
+          next++;
+        }
+        if (!$("loop").checked && now() >= song.length) pause(0);
+      }
+      function halt() {
+        bus?.disconnect();
+        bus = null;
+        playing = false;
+        $("play").textContent = "Play";
+      }
+      function pause(at = now()) {
+        halt();
+        pos = at;
+      }
+      function play() {
+        if (!song.notes.length) return;
+        setup();
+        ctx.resume();
+        halt();
+        bus = ctx.createGain();
+        bus.connect(master);
+        t0 = ctx.currentTime + 0.05;
+        loopAt = 0;
+        next = song.notes.findIndex((x) => x.t >= pos);
+        if (next < 0) next = song.notes.length;
+        playing = true;
+        for (const x of song.notes)
+          if (x.t < pos && x.t + x.d > pos)
+            tone(x, t0, (x.t + x.d - pos) / speed());
+        $("play").textContent = "Pause";
+        pump();
+      }
+      function seek(t) {
+        const was = playing;
+        pause(Math.max(0, Math.min(song.length, t)));
+        if (was) play();
+      }
+      const refresh = () => seek(now());
+      function voiceRows() {
+        $("voices").replaceChildren(
+          ...voices.map((name, n) => {
+            const row = document.createElement("label"),
+              on = document.createElement("input"),
+              sel = document.createElement("select");
+            on.type = "checkbox";
+            on.checked = !muted.has(n);
+            on.onchange = () => {
+              on.checked ? muted.delete(n) : muted.add(n);
+              refresh();
+            };
+            sel.append(
+              ...Object.keys(I).map((k) => new Option(k, k, false, k === name)),
+            );
+            sel.onchange = () => {
+              voices[n] = sel.value;
+              $("edit").value = sel.value;
+              editor();
+              refresh();
+            };
+            row.style.color = COLORS[n % COLORS.length];
+            row.append(on, " voice " + (n + 1) + " ", sel);
+            return row;
+          }),
+        );
+      }
+      function editor() {
+        const ins = I[$("edit").value];
+        for (const k of ["a", "hold", "cut", "vib"]) {
+          $(k).value = ins[k] || 0;
+          $(k + "v").textContent = ins[k] || 0;
+        }
+        $("h").value = ins.h.join(", ");
+      }
+      function list(pick) {
+        $("edit").replaceChildren(
+          ...Object.keys(I).map((k) => new Option(k, k, false, k === pick)),
+        );
+        editor();
+        voiceRows();
+      }
+      function load() {
+        halt();
+        pos = 0;
+        song = parseABC($("abc").value);
+        muted = new Set();
+        voices = song.programs.map((p, n) =>
+          I[o.instruments?.[n]] ? o.instruments[n] : byProgram(p),
+        );
+        $("seek").max = song.length;
+        $("info").textContent =
+          song.notes.length + " notes, " + voices.length + " voices";
+        voiceRows();
+      }
+      function save(name, text) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      function draw() {
+        const c = $("roll"),
+          g = c.getContext("2d"),
+          t = now(),
+          W = (c.width = c.clientWidth),
+          H = (c.height = c.clientHeight);
+        const pitches = song.notes.map((x) => x.midi),
+          lo = pitches.reduce((a, b) => Math.min(a, b), 127) - 2,
+          hi = pitches.reduce((a, b) => Math.max(a, b), 0) + 2,
+          px = W / 10,
+          h = H / (hi - lo + 1);
+        for (const x of song.notes) {
+          const left = W / 4 + (x.t - t) * px;
+          if (left > W || left + x.d * px < 0 || muted.has(x.voice)) continue;
+          g.fillStyle =
+            x.t <= t && t < x.t + x.d
+              ? "#fff"
+              : COLORS[x.voice % COLORS.length];
+          g.fillRect(
+            left,
+            (hi - x.midi) * h,
+            Math.max(2, x.d * px - 1),
+            Math.max(2, h - 1),
+          );
+        }
+        g.fillStyle = "#f4e7c3";
+        g.fillRect(W / 4, 0, 1, H);
+        if (document.activeElement !== $("seek")) $("seek").value = t;
+        $("time").textContent =
+          t.toFixed(1) + " / " + song.length.toFixed(1) + " s";
+        requestAnimationFrame(draw);
+      }
+      $("play").onclick = () => (playing ? pause() : play());
+      $("stop").onclick = () => pause(0);
+      $("back").onclick = () => seek(now() - 5);
+      $("fwd").onclick = () => seek(now() + 5);
+      $("seek").oninput = () => seek(+$("seek").value);
+      $("roll").onclick = (e) =>
+        seek(
+          now() +
+            (e.offsetX - $("roll").clientWidth / 4) /
+              ($("roll").clientWidth / 10),
+        );
+      let rate = 1;
+      $("speed").onchange = () => {
+        const v = $("speed").value;
+        $("speed").value = rate;
+        const at = now(),
+          was = playing;
+        pause(at);
+        $("speed").value = rate = v;
+        if (was) play();
+      };
+      $("loop").onchange = refresh;
+      $("vol").value = o.volume ?? 0.3;
+      $("vol").oninput = volume;
+      $("edit").onchange = editor;
+      for (const k of ["a", "hold", "cut", "vib"])
+        $(k).oninput = () => {
+          I[$("edit").value][k] = +$(k).value;
+          $(k + "v").textContent = $(k).value;
+        };
+      for (const k of ["a", "hold", "cut", "vib", "h"])
+        $(k).addEventListener("change", () => refresh());
+      $("h").onchange = () => {
+        const h = $("h").value.split(",").map(Number);
+        if (h.every(Number.isFinite)) I[$("edit").value].h = h;
+        editor();
+      };
+      $("add").onclick = () => {
+        const name = $("name").value.trim();
+        if (!/^[a-z_]\w*$/i.test(name) || I[name])
+          return ($("info").textContent = "Use a new name: letters, digits, _");
+        I[name] = structuredClone(I[$("edit").value]);
+        list(name);
+      };
+      $("del").onclick = () => {
+        const name = $("edit").value;
+        if (NEED.includes(name))
+          return ($("info").textContent =
+            name + " is built in and can’t be removed");
+        delete I[name];
+        voices = voices.map((v) => (v === name ? "piano" : v));
+        list("piano");
+        refresh();
+      };
+      $("open").onchange = async () => {
+        const file = $("open").files[0];
+        if (!file) return;
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        $("abc").value =
+          String.fromCharCode(...bytes.slice(0, 4)) === "MThd"
+            ? btoa(Array.from(bytes, (c) => String.fromCharCode(c)).join(""))
+            : new TextDecoder().decode(bytes);
+        o.instruments = [];
+        load();
+      };
+      $("apply").onclick = () => {
+        o.instruments = voices;
+        load();
+      };
+      $("saveabc").onclick = () => save("song.abc", $("abc").value);
+      $("savejs").onclick = () =>
+        save(
+          "replay_config.js",
+          "let replay_instruments = " +
+            JSON.stringify(I, null, 2) +
+            ";\n\nlet replay_ost = " +
+            JSON.stringify(
+              {
+                ...o,
+                abc: $("abc").value,
+                volume: +$("vol").value,
+                instruments: voices,
+              },
+              null,
+              2,
+            ) +
+            ";\n",
+        );
+      $("abc").value = o.abc || "";
+      load();
+      list(voices[0] || "piano");
+      setInterval(pump, 100);
+      draw();
+    }
+
+    const slider = (id, label, min, max, step) =>
+      `<label>${label} <input id="${id}" type="range" min="${min}" max="${max}" step="${step}"> <span id="${id}v"></span></label>`;
+    const data = JSON.stringify({
+      ost: replay_ost,
+      instruments: replay_instruments,
+    }).replace(/</g, "\\u003c");
+    const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Instrument player</title>
+<style>body{margin:0 auto;max-width:900px;padding:12px;background:#17130e;color:#f4e7c3;font:14px Georgia,serif}canvas{width:100%;height:260px;background:#0d0b08}div{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0;align-items:center}#seek,#h,textarea{width:100%}textarea{height:200px;font-family:monospace}button,select,input,textarea{background:#2a231a;color:inherit;border:1px solid #6b5a3a}</style></head><body>
+<canvas id="roll"></canvas><input id="seek" type="range" min="0" step="0.01">
+<div><button id="back">-5 s</button><button id="play">Play</button><button id="stop">Stop</button><button id="fwd">+5 s</button><span id="time"></span>
+<label>Speed <select id="speed"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
+<label><input id="loop" type="checkbox" checked> Loop</label><label>Volume <input id="vol" type="range" min="0" max="1" step="0.01"></label></div>
+<div id="voices"></div>
+<div><label>Edit <select id="edit"></select></label><input id="name" placeholder="new name"><button id="add">Copy as new</button><button id="del">Delete</button></div>
+<div>${slider("a", "Attack", 0, 1, 0.001)}${slider("hold", "Hold", 0.01, 1, 0.01)}${slider("cut", "Cutoff", 200, 8000, 50)}${slider("vib", "Vibrato", 0, 10, 0.1)}</div>
+<label>Harmonics <input id="h"></label>
+<div><label>Open ABC or MIDI <input id="open" type="file" accept=".abc,.txt,.mid,.midi"></label><button id="apply">Apply text (ABC or base64 MIDI)</button><button id="saveabc">Save text</button><button id="savejs">Save config for defines.js</button><span id="info"></span></div>
+<textarea id="abc" spellcheck="false"></textarea>
+<script>(${app})(${data}, ${src.slice(from, to).trim()});<\/script></body></html>`;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    a.download = "instrument_player.html";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+
   function dialog() {
     closeDialog?.();
     const make = (tag, css = "", text) => {

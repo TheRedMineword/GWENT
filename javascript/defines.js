@@ -1700,12 +1700,124 @@ let coin_cnfg = {
   sparkDurationVarianceMs: 500,
 };
 
+let replay_instruments = {
+  guitar: {
+    h: [1, 0.6, 0.45, 0.25, 0.2, 0.1, 0.08],
+    a: 0.004,
+    hold: 0.05,
+    cut: 2800,
+  },
+  violin: {
+    h: [1, 0.5, 0.35, 0.25, 0.2, 0.15, 0.1, 0.08],
+    a: 0.08,
+    hold: 0.85,
+    cut: 3200,
+    vib: 5.5,
+  },
+  piano: { h: [1, 0.4, 0.2, 0.1], a: 0.005, hold: 0.2, cut: 4000 },
+  flute: { h: [1, 0.15, 0.05], a: 0.06, hold: 0.9, cut: 5000, vib: 5 },
+  strings: {
+    h: [1, 0.5, 0.33, 0.25, 0.2, 0.16],
+    a: 0.2,
+    hold: 0.8,
+    cut: 2000,
+  },
+  organ: { h: [1, 0.8, 0, 0.6, 0, 0, 0, 0.4], a: 0.02, hold: 1, cut: 5000 },
+  harp: { h: [1, 0.3, 0.1], a: 0.004, hold: 0.03, cut: 3000 },
+  bass: { h: [1, 0.5, 0.2], a: 0.02, hold: 0.6, cut: 900 },
+  // Korean free-reed mouth organ: bright, steady, sustained tone
+  saenghwang: {
+    h: [1, 0.55, 0.7, 0.35, 0.45, 0.2, 0.25, 0.1, 0.12],
+    a: 0.07,
+    hold: 0.95,
+    cut: 4500,
+  },
+  lute: { h: [1, 0.55, 0.3, 0.2, 0.1, 0.05], a: 0.004, hold: 0.04, cut: 3200 },
+  gayageum: {
+    h: [1, 0.7, 0.4, 0.3, 0.15, 0.08],
+    a: 0.003,
+    hold: 0.05,
+    cut: 3600,
+    vib: 4,
+  },
+  haegeum: {
+    h: [1, 0.8, 0.65, 0.5, 0.4, 0.3, 0.2],
+    a: 0.07,
+    hold: 0.85,
+    cut: 3800,
+    vib: 6,
+  },
+  daegeum: {
+    h: [1, 0.35, 0.2, 0.15, 0.1, 0.08],
+    a: 0.07,
+    hold: 0.9,
+    cut: 4200,
+    vib: 4.5,
+  },
+  piri: {
+    h: [1, 0.9, 0.8, 0.7, 0.5, 0.35, 0.2, 0.15],
+    a: 0.04,
+    hold: 0.9,
+    cut: 3500,
+    vib: 5,
+  },
+  recorder: { h: [1, 0.05, 0.2, 0, 0.05], a: 0.04, hold: 0.9, cut: 4500 },
+  clarinet: {
+    h: [1, 0, 0.7, 0, 0.4, 0, 0.2, 0, 0.1],
+    a: 0.04,
+    hold: 0.9,
+    cut: 3800,
+  },
+  oboe: {
+    h: [1, 0.9, 0.7, 0.5, 0.3, 0.2, 0.1],
+    a: 0.04,
+    hold: 0.85,
+    cut: 4200,
+    vib: 5,
+  },
+  horn: { h: [1, 0.6, 0.4, 0.25, 0.12, 0.06], a: 0.09, hold: 0.85, cut: 1800 },
+  trumpet: {
+    h: [1, 0.8, 0.7, 0.6, 0.45, 0.35, 0.25, 0.15],
+    a: 0.03,
+    hold: 0.8,
+    cut: 4500,
+  },
+  bagpipe: {
+    h: [1, 0.8, 0.9, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2],
+    a: 0.03,
+    hold: 1,
+    cut: 4500,
+  },
+  cello: {
+    h: [1, 0.6, 0.45, 0.3, 0.2, 0.15, 0.1],
+    a: 0.1,
+    hold: 0.85,
+    cut: 1800,
+    vib: 5,
+  },
+  choir: {
+    h: [1, 0.5, 0.15, 0.25, 0.1],
+    a: 0.25,
+    hold: 0.9,
+    cut: 2200,
+    vib: 4.5,
+  },
+  bell: {
+    h: [1, 0, 0.5, 0, 0.4, 0, 0.25, 0, 0, 0.15],
+    a: 0.002,
+    hold: 0.02,
+    cut: 7000,
+  },
+  musicbox: { h: [1, 0, 0, 0.35, 0, 0, 0.15], a: 0.002, hold: 0.03, cut: 6000 },
+};
+
+// abc: ABC notation, or a base64 MIDI file (starts with "TVRoZA") or data uri
 let replay_ost = {
   abc: "X:1\nT:midi2abc\nQ:1/4=62\nL:1/16\nM:4/4\nK:C clef=F4\nV:1\n%%MIDI program 25\n[G,,,G,,]2G,,,G,,,[G,,,G,,G,]2[D-G,,][DG,,][G,,D]2[G,,C][G,,D][G,,^A,]2[G,,^G,][G,,^A,]|[G,,G,]2[D-G,,][DG,,][G,,D]2[G,,C][G,,D][G,,-^D][G,,F][D-G,,,G,,][DG,,][G,,,G,,G,]2[D-G,,][DG,,]|[G,,D]2[G,,C][G,,D][G,,^A,]2[G,,^G,][G,,^A,][G,,G,]2[D-G,,][DG,,][G,,D]2[G,,C][G,,D]|[G,,,-G,,-^D][G,,,G,,F][D-G,,][DG,,][G,,,G,,D]2[G,,^D][G,,D][G,,-^D][G,,D][G,,C][G,,D][G,,-^A,][G,,^G,][G,-G,,][G,G,,]|\n[G,,D]2[G,,^D][G,,D][G,,-^D][G,,D][G,,F][G,,^D][G,,-D][G,,C][D-G,,,G,,][DG,,][G,,,G,,D]2[G,,^D][G,,D]|[G,,-^D][G,,D][G,,C][G,,D][G,,-^A,][G,,^G,][G,-G,,][G,G,,][G,,D]2[G,,^D][G,,D][G,,-^D][G,,D][G,,F][G,,^D]|[G,,,-G,,-D][G,,,G,,C][D-G,,][DG,,][G,,,G,,D,G,]2[G,-D-G,,][G,DG,,][G,,G,D]2[G,,G,C][G,,D][G,,G,^A,]2[G,,G,^G,][G,,^A,]|[G,,D,G,]2[G,-D-G,,][G,DG,,][G,,G,D]2[G,,G,C][G,,D][G,,-G,^D][G,,F][G,-D-G,,,G,,][G,DG,,][G,,,G,,D,G,]2[G,-D-G,,][G,DG,,]|\n[G,,G,D]2[G,,G,C][G,,D][G,,G,^A,]2[G,,G,^G,][G,,^A,][G,,D,G,]2[G,-D-G,,][G,DG,,][G,,G,D]2[G,,G,C][G,,D]|[G,,,-G,,-G,^D][G,,,G,,F][G,-D-G,,][G,DG,,][G,,,G,,G,D]2[G,,G,^D][G,,D][G,,-G,^D][G,,D][G,,G,C][G,,D][G,,-G,^A,][G,,^G,][D,-G,-G,,][D,G,G,,]|[G,,G,D]2[G,,G,^D][G,,D][G,,-G,^D][G,,D][G,,G,F][G,,^D][G,,-G,D][G,,C][G,-D-G,,,G,,][G,DG,,][G,,,G,,G,D]2[G,,G,^D][G,,D]|[G,,-G,^D][G,,D][G,,G,C][G,,D][G,,-G,^A,][G,,^G,][D,-G,-G,,][D,G,G,,][G,,G,D]2[G,,G,^D][G,,D][G,,-G,^D][G,,D][G,,G,F][G,,^D]|\n[G,,,-G,,-G,D][G,,,G,,C][G,-D-G,,][G,DG,,][F,,G,,D,G,]2[G,-D-G,,][G,DG,,][G,,G,D]2[G,,G,C][G,,G,D][G,,G,^A,]2[G,,G,^G,][G,,G,^A,]|[G,,D,G,]2[G,-D-G,,][G,DG,,][G,,G,D]2[G,,G,C][G,,G,D][G,,-G,^D][G,,G,F][G,-D-G,,][G,DG,,][C,,G,,D,G,]2[G,-D-G,,][G,DG,,]|[G,,G,D]2[G,,G,C][G,,G,D][G,,G,^A,]2[G,,G,^G,][G,,G,^A,][G,,D,G,]2[G,-D-G,,][G,DG,,][G,,G,D]2[G,,G,C][G,,G,D]|[G,,-G,^D][G,,G,F][G,-D-G,,][G,DG,,][^A,,,G,,G,D]2[G,,G,^D][G,,G,D][G,,-G,^D][G,,G,D][G,,G,C][G,,G,D][G,,-G,^A,][G,,G,^G,][D,-G,-G,,][D,G,G,,]|\n[A,,,G,,G,D]2[G,,G,^D][G,,G,D][G,,-G,^D][G,,G,D][G,,G,F][G,,G,^D][^G,,,-G,,-G,D][^G,,,G,,G,C][G,-D-G,,][G,DG,,][G,,,G,,G,D]2[G,,G,^D][G,,G,D]|[G,,-G,^D][G,,G,D][G,,G,C][G,,G,D][G,,-G,^A,][G,,G,^G,][D,-G,-G,,][D,G,G,,][G,,G,D]2[G,,G,^D][G,,G,D][G,,-G,^D][G,,G,D][G,,G,F][G,,G,^D]|[G,,,-G,,-G,D][G,,,G,,G,C][G,-D-G,,][G,DG,,][G,,,G,,G^Adg]2[d'-d-g-^a-G,,,G,,][d'-d-g-^a-G,,,G,,][d'-d-g-^a-G,,,G,,][d'dg^aG,,,G,,][G,,,-G,,-cg^ac'][G,,,G,,dg^ad'][^A-d-g-^a-G,,,G,,][^Adg^aG,,,G,,][G,,,-G,,-^Gcf^g][G,,,G,,^Adg^a]|[G,,,G,,G^Adg]2[d-g-^a-d'-G,,,G,,][d-g-^a-d'-G,,,G,,][d-g-^a-d'-G,,,G,,][dg^ad'G,,,G,,][G,,,-G,,-cg^ac'][G,,,G,,dg^ad'][G,,,-G,,-^dgc'^d'][G,,,G,,f^gc'f'][G,,,G,,dg^ad']2[G,,,G,,G^Adg]2[d-g-^a-d'-G,,,G,,][d-g-^a-d'-G,,,G,,]|\n[d-g-^a-d'-G,,,G,,][dg^ad'G,,,G,,][G,,,-G,,-cg^ac'][G,,,G,,dg^ad'][^A-d-g-^a-G,,,G,,][^Adg^aG,,,G,,][G,,,-G,,-^Gcf^g][G,,,G,,^Adg^a][G,,,G,,G^Adg]2[d-g-^a-d'-G,,,G,,][d-g-^a-d'-G,,,G,,][d-g-^a-d'-G,,,G,,][dg^ad'G,,,G,,][G,,,-G,,-cg^ac'][G,,,G,,dg^ad']|[G,,,G,,^dgc'^d'][G,,,G,,f^gc'f'][G,,,G,,dg^ad']2[G,,,G,,dg^ad']2[G,,,G,,^dg^a^d'][G,,,G,,dg^ad'][G,,,G,,^dg^a^d'][G,,,G,,dg^ad'][G,,,G,,cg^ac'][G,,,G,,dg^ad'][G,,,G,,^Adg^a][G,,,G,,^Gcf^g][G,,,G,,G^Adg]2|[G,,,G,,dg^ad']2[G,,,G,,^dg^a^d'][G,,,G,,dg^ad'][G,,,G,,^dg^a^d'][G,,,G,,dg^ad'][G,,,G,,dg^ad']2[G,,,G,,^dg^a^d'][G,,,G,,dg^ad'][G,,,G,,^dg^a^d'][d-g-^a-d'-G,,,G,,][d-g-^a-d'-D,,,-G,,,-D,,-]4|[d-g-^a-d'-D,,,-G,,,-D,,-]16[dg^ad'D,,,G,,,D,,]4|\nz4\nL:1/16\nM:4/4\nK:C clef=G2\nV:2\n%%MIDI program 40\nz4[G,G,]2[DD]2[DD]2[CC][DD][^A,^A,]2[^G,^G,][^A,^A,]|[G,G,]2[DD]2[DD]2[CC][DD][^D^D][FF][DD]2[G,G,]2[DD]2|[DD]2[CC][DD][^A,^A,]2[^G,^G,][^A,^A,][G,G,]2[DD]2[DD]2[CC][DD]|[^D^D][FF][DD]2[DD]2[^D^D][DD][^D^D][DD][CC][DD][^A,^A,][^G,^G,][G,G,]2|\n[DD]2[^D^D][DD][^D^D][DD][FF][^D^D][DD][CC][DD]2[DD]2[^D^D][DD]|[^D^D][DD][CC][DD][^A,^A,][^G,^G,][G,G,]2[DD]2[^D^D][DD][^D^D][DD][FF][^D^D]|[DD][CC][DD]2[D,G,D,G,]2[G,DG,D]2[G,DG,D]2[G,CG,C][DD][G,^A,G,^A,]2[G,^G,G,^G,][^A,^A,]|[D,G,D,G,]2[G,DG,D]2[G,DG,D]2[G,CG,C][DD][G,^DG,^D][FF][G,DG,D]2[D,G,D,G,]2[G,DG,D]2|\n[G,DG,D]2[G,CG,C][DD][G,^A,G,^A,]2[G,^G,G,^G,][^A,^A,][D,G,D,G,]2[G,DG,D]2[G,DG,D]2[G,CG,C][DD]|[G,^DG,^D][FF][G,DG,D]2[G,DG,D]2[G,^DG,^D][DD][G,^DG,^D][DD][G,CG,C][DD][G,^A,G,^A,][^G,^G,][D,G,D,G,]2|[G,DG,D]2[G,^DG,^D][DD][G,^DG,^D][DD][G,FG,F][^D^D][G,DG,D][CC][G,DG,D]2[G,DG,D]2[G,^DG,^D][DD]|[G,^DG,^D][DD][G,CG,C][DD][G,^A,G,^A,][^G,^G,][D,G,D,G,]2[G,DG,D]2[G,^DG,^D][DD][G,^DG,^D][DD][G,FG,F][^D^D]|\n[G,DG,D][CC][G,DG,D]2[D,G,D,G,]2[G,DG,D]2[G,DG,D]2[G,CG,C][G,DG,D][G,^A,G,^A,]2[G,^G,G,^G,][G,^A,G,^A,]|[D,G,D,G,]2[G,DG,D]2[G,DG,D]2[G,CG,C][G,DG,D][G,^DG,^D][G,FG,F][G,DG,D]2[D,G,D,G,]2[G,DG,D]2|[G,DG,D]2[G,CG,C][G,DG,D][G,^A,G,^A,]2[G,^G,G,^G,][G,^A,G,^A,][D,G,D,G,]2[G,DG,D]2[G,DG,D]2[G,CG,C][G,DG,D]|[G,^DG,^D][G,FG,F][G,DG,D]2[G,DG,D]2[G,^DG,^D][G,DG,D][G,^DG,^D][G,DG,D][G,CG,C][G,DG,D][G,^A,G,^A,][G,^G,G,^G,][D,G,D,G,]2|\n[G,DG,D]2[G,^DG,^D][G,DG,D][G,^DG,^D][G,DG,D][G,FG,F][G,^DG,^D][G,DG,D][G,CG,C][G,DG,D]2[G,DG,D]2[G,^DG,^D][G,DG,D]|[G,^DG,^D][G,DG,D][G,CG,C][G,DG,D][G,^A,G,^A,][G,^G,G,^G,][D,G,D,G,]2[G,DG,D]2[G,^DG,^D][G,DG,D][G,^DG,^D][G,DG,D][G,FG,F][G,^DG,^D]|[G,DG,D][G,CG,C][G,DG,D]2[G^AdgG^Adg]2[dg^ad'd'dg^a]4[cg^ac'cg^ac'][dg^ad'dg^ad'][^Adg^a^Adg^a]2[^Gcf^g^Gcf^g][^Adg^a^Adg^a]|[G^AdgG^Adg]2[dg^ad'dg^ad']4[cg^ac'cg^ac'][dg^ad'dg^ad'][^dgc'^d'^dgc'^d'][f^gc'f'f^gc'f'][dg^ad'dg^ad']2[G^AdgG^Adg]2[d-g-^a-d'-d-g-^a-d'-]2|\n[dg^ad'dg^ad']2[cg^ac'cg^ac'][dg^ad'dg^ad'][^Adg^a^Adg^a]2[^Gcf^g^Gcf^g][^Adg^a^Adg^a][G^AdgG^Adg]2[dg^ad'dg^ad']4[cg^ac'cg^ac'][dg^ad'dg^ad']|[^dgc'^d'^dgc'^d'][f^gc'f'f^gc'f'][dg^ad'dg^ad']2[dg^ad'dg^ad']2[^dg^a^d'^dg^a^d'][dg^ad'dg^ad'][^dg^a^d'^dg^a^d'][dg^ad'dg^ad'][cg^ac'cg^ac'][dg^ad'dg^ad'][^Adg^a^Adg^a][^Gcf^g^Gcf^g][G^AdgG^Adg]2|[dg^ad'dg^ad']2[^dg^a^d'^dg^a^d'][dg^ad'dg^ad'][^dg^a^d'^dg^a^d'][dg^ad'dg^ad'][dg^ad'dg^ad']2[^dg^a^d'^dg^a^d'][dg^ad'dg^ad'][^dg^a^d'^dg^a^d'][d-g-^a-d'-d-g-^a-d'-]4[d-g-^a-d'-d-g-^a-d'-]|[d-g-^a-d'-d-g-^a-d'-]16[dg^ad'dg^ad']4|\nz4\n",
   consolelog:
     '"The Witcher 3 - Ladies of the Woods" from "https://onlinesequencer.net/2553298" (converted to .abc format)',
   volume: 0.19,
-  instruments: ["guitar", "violin"], // one per ABC voice: guitar, violin, piano, flute, strings, organ, harp, bass
+  instruments: ["daegeum", "musicbox"], // one per ABC voice: any name from replay_instruments
 };
 
 let secret_santa = {
@@ -1744,6 +1856,7 @@ let ThisDef = {
     deckbank_slider_right: deepClone(deckbank_slider_right),
     deckbank_disable_sliders: deepClone(deckbank_disable_sliders),
     replay_ost: deepClone(replay_ost),
+    replay_instruments: deepClone(replay_instruments),
 
     // players: {},
 
