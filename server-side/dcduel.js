@@ -448,8 +448,19 @@ function onClaim(ws, data) {
 
   if (shouldAutoRegister(p, d, ws)) {
     try {
-      dcstate.register(p.discordId, ws.playerId);
-      dcstate.setUsername(p.discordId, p.name);
+      // notify only when the link is new (a re-claim after reconnect stays quiet)
+      const isNew = dcstate.getPlayerIdForDiscord(p.discordId) !== ws.playerId;
+      if (dcstate.register(p.discordId, ws.playerId)) {
+        dcstate.setUsername(p.discordId, p.name);
+        if (isNew) {
+          require('./dcapi').notifyRegistered(ws.playerId, p.discordId);
+          // the bot owns the UnbelievaBoat token: ask it to sync the inventory
+          dcstate.enqueueEvent({ a: 'registered', dc: p.discordId, gwentid: ws.playerId });
+        }
+        console.log(`[duel] linked client ${ws.playerId} <-> discord ${p.discordId}`);
+      } else {
+        console.warn(`[duel] NOT linked (is dc_bot_integration_use=true?) discord ${p.discordId}`);
+      }
     } catch (e) { console.error('[duel] auto register', e); }
   }
 

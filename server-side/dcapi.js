@@ -748,6 +748,25 @@ function parseAmount(raw) {
   return Number.isInteger(n) ? n : null;
 }
 
+// Tells the game client it is now linked (used by !registerclient and duels).
+function notifyRegistered(playerId, discordId) {
+  const ws = state.getDeps().playerSockets[playerId];
+
+  if (ws?.sessionId) {
+    broadcastSessionState(ws.sessionId, 'registered', null, discordId);
+  } else {
+    pushIntegration(playerId, {
+      actiontype: 'registered',
+      actionvalue: null,
+      by: discordId,
+      betpool: 0,
+      me: buildSnapshot(discordId, 0),
+      op: null,
+    });
+  }
+}
+exports.notifyRegistered = notifyRegistered;
+
 function handleRegister(req, res) {
   const discordId = String(req.query.userid || '').trim();
   const playerId = String(req.query.gwentid || '').trim();
@@ -764,21 +783,7 @@ function handleRegister(req, res) {
 
   if (username) state.setUsername(discordId, username);
 
-  const deps = state.getDeps();
-  const ws = deps.playerSockets[playerId];
-
-  if (ws?.sessionId) {
-    broadcastSessionState(ws.sessionId, 'registered', null, discordId);
-  } else {
-    pushIntegration(playerId, {
-      actiontype: 'registered',
-      actionvalue: null,
-      by: discordId,
-      betpool: 0,
-      me: buildSnapshot(discordId, 0),
-      op: null,
-    });
-  }
+  notifyRegistered(playerId, discordId);
 
   log(`Registered client ${playerId} <-> discord ${discordId}`);
   return res.json({ ok: true });
