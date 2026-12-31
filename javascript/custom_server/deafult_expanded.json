@@ -873,7 +873,8 @@
       "TheWitchers": "witcher_%g",
       "PanTwardowski": "faust_%g",
       "wildhuntdog": "monster_%g",
-      "styleguide": "sky_guide_e_%g"
+      "styleguide": "sky_guide_e_%g",
+      "custom!fireworks_master": "event_%g"
     },
     "classDecorators": {
       "undefined": {
@@ -1218,6 +1219,7 @@
       "skylena": "female",
       "motheraurora": "female",
       "styleguide": "female",
+      "custom!fireworks_master": "female",
       "undefined": "male"
     },
     "viper_potions_defs": {
@@ -1455,6 +1457,10 @@
       "audio_fade_out_ms": 2200,
       "puff_color": "175,182,190"
     },
+    "THEME_FIREWORKS_GAP": {
+      "start": [2500, 4900],
+      "deck": [10000, 20000]
+    },
     "always_full_timer_in_patchnotes": true,
     "STRNG": {
       "failure": {
@@ -1578,6 +1584,10 @@
           "muster": {
             "name": "Muster",
             "description": "Find any cards with the same name in your deck and play them instantly. "
+          },
+          "fireworks": {
+            "name": "Fireworks",
+            "description": "Launch fireworks, draw 1 card from your deck, then discard this card. "
           },
           "spy": {
             "name": "Spy",
@@ -2169,7 +2179,8 @@
           "PanTwardowski": "Master Twardowski",
           "wildhuntdog": "Hounds of the Wild Hunt",
           "styleguide": "Days of Style Guide",
-          "fogofwar": "Fog of War"
+          "fogofwar": "Fog of War",
+          "custom!fireworks_master": "Beauclair — Happy New Year!"
         },
         "ui": {
           "replay": {
@@ -3074,6 +3085,10 @@
             "name": "Zwołanie",
             "description": "Znajduje w twojej talii wszystkie karty o tej samej nazwie i natychmiast je zagrywa. "
           },
+          "fireworks": {
+            "name": "Fajerwerki",
+            "description": "Odpal fajerwerki, dobierz 1 kartę z talii, a następnie odrzuć tę kartę. "
+          },
           "spy": {
             "name": "Szpiegostwo",
             "description": "Umieść na polu przeciwnika (liczy się do jego wyniku) i dobierz 2 karty ze swojej talii. "
@@ -3664,7 +3679,8 @@
           "PanTwardowski": "Mistrz Twardowski",
           "wildhuntdog": "Ogar Dzikiego Gonu",
           "styleguide": "Days of Style Guide",
-          "fogofwar": "Mgła Wojny"
+          "fogofwar": "Mgła Wojny",
+          "custom!fireworks_master": "Beauclair — Szczęśliwego Nowego Roku!"
         },
         "ui": {
           "replay": {
@@ -9226,6 +9242,41 @@
         "ability": "fogofwar",
         "filename": "fogofwar",
         "count": "1"
+      },
+      {
+        "name": "Beauclair — Happy New Year!",
+        "id": "7007",
+        "deck": "neutral",
+        "row": "all",
+        "strength": "0",
+        "ability": "fireworks",
+        "filename": "custom!fireworks_master",
+        "count": "0",
+        "ignoredaily": true,
+        "count_monitor": {
+          "base": 20,
+          "monitor": "based",
+          "id": "fireworks_newyear",
+          "duration": {
+            "start": "2026-12-31T08:00:00.000Z",
+            "duration": "142200"
+          }
+        },
+        "customassets": {
+          "lg": {
+            "hero": false,
+            "ability": "fireworks",
+            "name": "Beauclair — Celebration!",
+            "desc": "Wine flows, lanterns glow,\nand the whole city toasts the new year.",
+            "txt_timed_a": false
+          },
+          "sm": {
+            "type": "url",
+            "build": [],
+            "url": "img/sm/buclair_newyear.png",
+            "timed": []
+          }
+        }
       }
     ],
     "factions": {
@@ -9263,6 +9314,10 @@
       }
     },
     "ability_dict": {
+      "fireworks": {
+        "name": "",
+        "description": ""
+      },
       "DontPickMeUp": {
         "description": ""
       },
@@ -9614,10 +9669,10 @@
         "description": ""
       }
     },
-    "audio_yt_vid_soundtrack": "FTsuevfvQ9w",
-    "audio_yt_vid_soundtrack_volume": 47,
-    "tavern_yt_vid": "6U9gVpMHhiA",
-    "tavern_yt_volume": 30
+    "audio_yt_vid_soundtrack": "M0sflDPa9zY",
+    "audio_yt_vid_soundtrack_volume": 90,
+    "tavern_yt_vid": "yu197hlNWK0",
+    "tavern_yt_volume": 90
   },
   "texture_pack_url": null
 }

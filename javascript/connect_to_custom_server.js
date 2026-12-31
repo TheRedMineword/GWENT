@@ -3,6 +3,10 @@ let IsNowCustom = false;
 // CONFIG
 // ===============================
 const IGNORE_PATTERNS = [
+  "themeFireworksScreen",
+  "themeFireworksNext",
+  "fireworksLoading",
+  "themeFireworksLogged",
   "SecretSanta",
   "replayBtn",
   "globalerrsocketsshowingmessgae",

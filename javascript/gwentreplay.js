@@ -1447,9 +1447,16 @@
     D.events.forEach((e, n) => {
       if (e.k === "state") return void at++;
       if (
-        !["sound", "anim", "notif", "leader", "d20", "santa", "coin"].includes(
-          e.k,
-        )
+        ![
+          "fireworks",
+          "sound",
+          "anim",
+          "notif",
+          "leader",
+          "d20",
+          "santa",
+          "coin",
+        ].includes(e.k)
       )
         return;
       let to = at;
@@ -2300,6 +2307,8 @@
       const level = () =>
         muted ? 0 : Math.min(1, Math.max(0, Number(o.volume ?? 0.3) || 0));
       const waves = {};
+      // seconds of music queued in advance, so a busy phone does not starve it
+      const AHEAD = 10;
       function tone(x, when) {
         const name = INSTRUMENTS[o.instruments?.[x.voice]]
           ? o.instruments[x.voice]
@@ -2345,7 +2354,7 @@
         while (ctx.state === "running") {
           const x = song.notes[at],
             when = loop + x.t;
-          if (when > ctx.currentTime + 3) break;
+          if (when > ctx.currentTime + AHEAD) break;
           if (when >= ctx.currentTime - 0.25) tone(x, when);
           if (++at >= song.notes.length) ((at = 0), (loop += song.length));
         }
@@ -2355,7 +2364,8 @@
         play() {
           if (!this.ready) return;
           if (!ctx) {
-            ctx = new AudioContext();
+            // bigger audio buffer: fewer dropouts, latency does not matter for music
+            ctx = new AudioContext({ latencyHint: "playback" });
             out = ctx.createGain();
             out.gain.value = level();
             const limit = ctx.createDynamicsCompressor();
@@ -2521,6 +2531,17 @@
         return;
       }
       if (e.k === "sound") return void playSound(e);
+      if (e.k === "fireworks") {
+        if (!e.id) return;
+        const card = document.querySelector(`.c[data-id="${e.id}"]`);
+        (e.clips || []).forEach((a, b) =>
+          setTimeout(() => playSound({ a, v: 0.7 }), (400 + b * 250) / speed),
+        );
+        if (!e.lib) return;
+        return void replayFx(e.lib)
+          .then((fx) => fx.launch(e.bursts, card, speed))
+          .catch((err) => log("fireworks failed", err));
+      }
       if (e.k === "santa") {
         $("card")?.remove();
         const n = el("card gv gifts"),
@@ -2553,6 +2574,16 @@
         1600 / speed,
       ).onfinish = () => o.remove();
     }
+    let fireworksFx = null;
+    const replayFx = (key) =>
+      (fireworksFx ||= fetch(A(key))
+        .then((res) => res.text())
+        .then((code) => {
+          const script = document.createElement("script");
+          script.textContent = code;
+          document.head.append(script);
+          return window.FireworksFx;
+        }));
     function step() {
       const from = states[i].t,
         to = states[i + 1]?.t ?? Infinity,
@@ -2563,6 +2594,10 @@
       let end = moving;
       if (now.some((e) => e.k === "coin")) end += NOTE;
       now.forEach((e) => {
+        if (e.k === "fireworks" && e.id) {
+          later(moving, () => fire(e, speed));
+          end += 1600;
+        }
         if (e.k === "sound")
           e.lead ? fire(e, speed) : later(moving, () => fire(e, speed));
         if (e.k === "anim") later(moving, () => fire(e, speed));
@@ -2642,6 +2677,9 @@
       if (i >= states.length - 1) return;
       show(i + 1, true);
       cues[i].filter((e) => e.k === "sound").forEach(playSound);
+      cues[i]
+        .filter((e) => e.k === "fireworks")
+        .forEach((e) => fire(e, +$("speed").value));
       cues[i]
         .filter((e) => e.k === "leader" || e.k === "santa")
         .forEach((e) => fire(e, +$("speed").value));
@@ -3455,5 +3493,22 @@
     log("santa", { got: cards(got), sent: cards(sent) });
   }
 
-  window.GwentReplay = { start, end, log, santa, open: dialog, reportFile };
+  function fireworks(card, bursts) {
+    // no card = fireworks requested by the server, not part of the match
+    if (!rec || !card) return;
+    tick();
+    const clips = window.FireworksFx.clips(bursts.length).map(asset);
+    const lib = asset("javascript/fireworks.js");
+    log("fireworks", { id: card ? idOf(card) : 0, bursts, clips, lib });
+  }
+
+  window.GwentReplay = {
+    start,
+    end,
+    log,
+    santa,
+    fireworks,
+    open: dialog,
+    reportFile,
+  };
 })();

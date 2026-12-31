@@ -3789,6 +3789,41 @@ var card_dict_base = [
     filename: "fogofwar",
     count: "1",
   },
+  {
+    name: "Beauclair — Happy New Year!",
+    id: "7007",
+    deck: "neutral",
+    row: "all",
+    strength: "0",
+    ability: "fireworks",
+    filename: "custom!fireworks_master",
+    count: "0",
+    ignoredaily: true,
+    count_monitor: {
+      base: 20,
+      monitor: "based",
+      id: "fireworks_newyear",
+      duration: {
+        start: "2026-12-31T08:00:00.000Z",
+        duration: "142200",
+      },
+    },
+    customassets: {
+      lg: {
+        hero: false,
+        ability: "fireworks",
+        name: "Beauclair — Celebration!",
+        desc: "Wine flows, lanterns glow,\nand the whole city toasts the new year.",
+        txt_timed_a: false,
+      },
+      sm: {
+        type: "url",
+        build: [],
+        url: "img/sm/buclair_newyear.png", // https://gwent.one/en/card/203141
+        timed: [],
+      },
+    },
+  },
 ];
 let pickedfakecard = { a: false, b: null };
 

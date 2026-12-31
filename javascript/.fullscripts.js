@@ -504,6 +504,7 @@ window.setupTimedImages = async function (
         currentContent = contentKey;
 
         // CSS for row scores (base64). Cleared if the theme has none.
+        window.themeFireworks = images.fireworksshownewyear === true;
         let rowStyle = document.getElementById("row-scores-css");
         if (!rowStyle) {
           rowStyle = document.createElement("style");
@@ -526,7 +527,7 @@ window.setupTimedImages = async function (
               path,
             });
 
-          if (key === "row_scores") continue;
+          if (key === "row_scores" || key === "fireworksshownewyear") continue;
 
           if (
             key !== "_animate" &&

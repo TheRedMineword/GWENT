@@ -105,7 +105,9 @@ var factions = {
           ui_display_times.faction_ability,
         );
 
-        const units = player.grave.cards.filter((c) => c.isUnit());
+        const units = player.grave.cards.filter(
+          (c) => c.isUnit() && !c.abilities.includes("fireworks"),
+        );
 
         units.sort((a, b) => {
           const powerDiff = b.basePower - a.basePower;

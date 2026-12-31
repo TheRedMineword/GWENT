@@ -3341,6 +3341,8 @@ class Deck extends CardContainer {
       this.addCardRandom(card);
       this.addCardElement();
     }
+    if (card_data_list.some((c) => c.ability.split(" ").includes("fireworks")))
+      loadFireworks().catch((e) => console.warn("[fireworks]", e));
     this.resize((this?._id?.raw ?? "no") === "bucket");
   }
 

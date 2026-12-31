@@ -678,6 +678,10 @@ socket.addEventListener("message", async (event) => {
   if (!data || typeof data !== "object") return;
   console.log("Session.js on msg", data);
   switch (data.type) {
+    case "server_fireworks":
+      if (data.force === true || currentScreen() === "game")
+        playFireworks(data.count);
+      break;
     case "sessionCreated":
       if (ThisSessionId && ThisSessionId === data.id) break;
       createdSessionId = data.code;

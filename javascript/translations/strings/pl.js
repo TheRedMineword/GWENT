@@ -148,6 +148,10 @@ STRNG["pl"] = {
       "Znajduje w twojej talii wszystkie karty o tej samej nazwie i natychmiast je zagrywa. "
   },
 
+  fireworks: {
+    name: "Fajerwerki",
+    description: "Odpal fajerwerki, dobierz 1 kartę z talii, a następnie odrzuć tę kartę. ",
+  },
   spy: {
     name: "Szpiegostwo",
     description:
@@ -869,7 +873,8 @@ TheWitchers: "W<color=#e91e23>•</color>i<color=#02b2e7>•</color>e<color=#fab
 PanTwardowski: "Mistrz Twardowski",
 wildhuntdog: "Ogar Dzikiego Gonu",
 styleguide: "Days of Style Guide",
-    fogofwar: "Mgła Wojny"
+    fogofwar: "Mgła Wojny",
+        "custom!fireworks_master": "Beauclair — Szczęśliwego Nowego Roku!",
   },
   ui: {
     replay: {

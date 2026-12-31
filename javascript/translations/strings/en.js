@@ -125,6 +125,10 @@ STRNG["en"] = {
       description:
         "Find any cards with the same name in your deck and play them instantly. ",
     },
+    fireworks: {
+      name: "Fireworks",
+      description: "Launch fireworks, draw 1 card from your deck, then discard this card. ",
+    },
     spy: {
       name: "Spy",
       description:
@@ -775,6 +779,7 @@ PanTwardowski: "Master Twardowski", // Master Twardowski/Pan Twardowski; is a fa
 wildhuntdog: "Hounds of the Wild Hunt",
 styleguide: "Days of Style Guide", // Don't translate this
     fogofwar: "Fog of War",
+        "custom!fireworks_master": "Beauclair — Happy New Year!",
   },
   ui: {
     replay: {

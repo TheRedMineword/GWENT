@@ -134,7 +134,106 @@ function iceshockRandomFallback(card, cands) {
 }
 loadingscreenupdate(`Preparing ability_dict`);
 
+let fireworksLoading = null;
+function loadFireworks() {
+  fireworksLoading ||= new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "javascript/fireworks.js";
+    script.onload = () => resolve(window.FireworksFx);
+    script.onerror = () => {
+      fireworksLoading = null;
+      script.remove();
+      reject(new Error("fireworks.js failed to load"));
+    };
+    document.head.appendChild(script);
+  });
+  return fireworksLoading;
+}
+
+async function playFireworks(count, origin) {
+  try {
+    const fx = await loadFireworks();
+    const bursts = fx.roll(count);
+    if (!origin) window.GwentReplay?.fireworks(null, bursts);
+    fx.launch(bursts, origin);
+    fx.sound(bursts.length);
+  } catch (e) {
+    console.warn("[fireworks]", e);
+  }
+}
+
+function currentScreen() {
+  // the deck maker is already rendered behind the start screen, so check the Start button first
+  if (document.getElementById("button_start")?.getClientRects().length)
+    return "start";
+  const deck = document.getElementById("deck-customization");
+  if (!deck) return "start";
+  if (deck.classList.contains("hide")) return "game";
+  return getComputedStyle(deck).display === "none" ? "start" : "deck";
+}
+
+let themeFireworksScreen = "";
+let themeFireworksNext = 0;
+let themeFireworksLogged = 0;
+let fireworkdebug = false; //I wont stop you, but dont modify that
+
+setInterval(() => {
+  const screen = currentScreen();
+  const gap = THEME_FIREWORKS_GAP[screen];
+  if (!window.themeFireworks || document.hidden || !gap) return;
+  const wait = () => gap[0] + Math.random() * (gap[1] - gap[0]);
+  if (screen !== themeFireworksScreen) {
+    themeFireworksScreen = screen;
+    themeFireworksNext = Date.now() + (screen === "start" ? 0 : wait());
+  }
+  if (Date.now() < themeFireworksNext) {
+    const left = Math.ceil((themeFireworksNext - Date.now()) / 1000);
+    if (left !== themeFireworksLogged && fireworkdebug)
+      console.log(`[fireworks] next in ${left}s (${screen})`);
+    themeFireworksLogged = left;
+    return;
+  }
+  themeFireworksLogged = 0;
+  themeFireworksNext = Date.now() + wait();
+  const x = innerWidth * (0.2 + Math.random() * 0.6);
+  playFireworks(undefined, {
+    getBoundingClientRect: () => ({
+      left: x,
+      top: innerHeight * 0.85,
+      width: 1,
+      height: 1,
+    }),
+  });
+}, 500);
+
+window.debug__fireworksfx = async (count) => {
+  const fx = await loadFireworks();
+  const bursts = fx.roll(count);
+  fx.launch(bursts);
+  fx.sound(bursts.length);
+  return bursts;
+};
+
 var ability_dict = {
+  fireworks: {
+    name: "",
+    description: "",
+    placed: async (card, row) => {
+      try {
+        const fx = await loadFireworks();
+        const bursts = fx.roll();
+        window.GwentReplay?.fireworks(card, bursts);
+        fx.launch(bursts, card.elem);
+        fx.sound(bursts.length);
+      } catch (e) {
+        console.warn("[fireworks]", e);
+      }
+      if (card.holder.deck.cards.length > 0)
+        await card.holder.deck.draw(card.holder.hand);
+      await sleep(1200);
+      await board.toGrave(card, row);
+    },
+  },
   DontPickMeUp: {
     description: "",
   },
@@ -1342,7 +1441,7 @@ var ability_dict = {
 
       for (let revive = 0; revive < reviveCount; revive++) {
         let units = card.holder.grave
-          .findCards((c) => c.isUnit())
+          .findCards((c) => c.isUnit() && !c.abilities.includes("fireworks"))
           .filter((c) => c.row !== "NaR")
           .filter((c) => c.abilities.includes("decoy2") !== true);
 
@@ -1381,6 +1480,7 @@ var ability_dict = {
             return (
               c?.isUnit?.() === true &&
               c.row !== "NaR" &&
+              !abilities.includes("fireworks") &&
               !abilities.includes("decoy") &&
               !abilities.includes("decoy2") &&
               c.isDecoy !== true &&
@@ -1473,7 +1573,7 @@ var ability_dict = {
 
       for (let revive = 0; revive < reviveCount; revive++) {
         let units = card.holder.grave
-          .findCards((c) => c.isUnit())
+          .findCards((c) => c.isUnit() && !c.abilities.includes("fireworks"))
           .filter((c) => c.row !== "NaR")
           .filter((c) => c.abilities.includes("decoy2") !== true);
 
@@ -1512,6 +1612,7 @@ var ability_dict = {
             return (
               c?.isUnit?.() === true &&
               c.row !== "NaR" &&
+              !abilities.includes("fireworks") &&
               !abilities.includes("decoy") &&
               !abilities.includes("decoy2") &&
               c.isDecoy !== true &&

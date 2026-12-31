@@ -18,6 +18,8 @@ const decodeIncoming = sock.read;
 const compressString = sock.compressString;
 // delete your old compress/decompress/send/heartbeat helpers
 
+let SERVER_FIREWORKS_CHECK_MS = 60 * 1000;
+let SERVER_FIREWORKS_CHANCE = 0.35;
 
 function unmountRouter(app, router) {
     if (!router || !app?._router?.stack) return;
@@ -141,7 +143,8 @@ const blockedRelayTypes = new Set([
   "update_stalemate_restart",
   "lobby_locked",
   "auth_failed",
-  "moderation"
+  "moderation",
+  "server_fireworks"
 ]);
 
 const CLIENT_RELAY_TYPES = new Set([
@@ -329,6 +332,62 @@ function coinTossHistoryCleanup() {
   }
 }
 intervals.push(setInterval(coinTossHistoryCleanup, 10 * 60 * 1000));
+
+const CLOCK_CONFIG_PATH = "javascript/clock_config.bin";
+const CLOCK_CONFIG_SOURCES = [
+  `http://localhost:8080/${CLOCK_CONFIG_PATH}`,
+  `${process.env.GWENT_URL_COIN || "https://theredmineword.github.io/GWENT/"}${CLOCK_CONFIG_PATH}`,
+];
+let themeSchedule = null;
+console.log(`[fireworks and other config]: ${JSON.stringify(CLOCK_CONFIG_SOURCES)}, ${JSON.stringify(themeSchedule)}`)
+
+async function updateThemeSchedule() {
+  for (const url of CLOCK_CONFIG_SOURCES) {
+    try {
+      const res = await fetch(`${url}?d=${Date.now()}`, { signal: AbortSignal.timeout(5000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const raw = Buffer.from(await res.arrayBuffer());
+      const text = raw[0] === 0x7b ? raw.toString() : zlib.inflateRawSync(raw).toString();
+      themeSchedule = JSON.parse(text).graphic;
+      console.log(`[fireworks] clock config loaded from ${url}, fireworks now: ${isFireworksTime()}`);
+      return;
+    } catch (e) {
+      console.log(`[fireworks] clock config unavailable at ${url}: ${e.message}`);
+    }
+  }
+  console.log(`[Board themeschedule updated]: ${JSON.stringify(themeSchedule)}`)
+}
+
+function isFireworksTime(now = Date.now()) {
+  if (!themeSchedule) return false;
+  const active = (themeSchedule.timed || []).findLast(
+    (t) => now >= Date.parse(t.start) && now < Date.parse(t.end),
+  );
+  const theme = active ? themeSchedule.images?.[active.content] : themeSchedule.fallback;
+  return theme?.fireworksshownewyear === true;
+}
+
+updateThemeSchedule();
+
+function fireworksTick() {
+  if (!isFireworksTime()) return;
+  for (const session of Object.values(sessions)) {
+    if (!session.inGame || !isMatchSession(session)) continue;
+    if (Math.random() >= SERVER_FIREWORKS_CHANCE) continue;
+    const packet = { type: "server_fireworks", count: 3 + Math.floor(Math.random() * 4) };
+    console.log(`[fireworks] sending ${packet.count} to ${session.players.length} players`);
+    session.players.forEach((player) => comp_and_send(player, { ...packet }));
+  }
+}
+
+let fireworksTimer = null;
+function startFireworksTimer() {
+  clearInterval(fireworksTimer);
+  intervals = intervals.filter((id) => id !== fireworksTimer);
+  fireworksTimer = setInterval(fireworksTick, SERVER_FIREWORKS_CHECK_MS);
+  intervals.push(fireworksTimer);
+}
+startFireworksTimer();
 
 function pickFirstPlayer(session) {
   const ids = session.players.map((p) => p.playerId);
@@ -571,6 +630,14 @@ async function updateTrafficMonitor() {
 
     trafficMonitor = await response.json();
     auth_needed = trafficMonitor.needauth;
+    const checkMs = Number(trafficMonitor.SERVER_FIREWORKS_CHECK_MS);
+    const chance = Number(trafficMonitor.SERVER_FIREWORKS_CHANCE ?? NaN);
+    if (chance >= 0 && chance <= 1) SERVER_FIREWORKS_CHANCE = chance;
+    if (checkMs >= 100 && checkMs !== SERVER_FIREWORKS_CHECK_MS) {
+      SERVER_FIREWORKS_CHECK_MS = checkMs;
+      startFireworksTimer();
+    }
+    console.log(`[fireworks] every ${SERVER_FIREWORKS_CHECK_MS} ms, chance ${SERVER_FIREWORKS_CHANCE}`);
 
     console.log(
       `[TrafficMonitor] Updated \`${JSON.stringify(trafficMonitor)}\` + auth \`${auth_needed}\``,
@@ -652,8 +719,7 @@ async function updateRandomCoin() {
   console.log(`[CoinWatcher] now \`${JSON.stringify(random_coin)}\``);
 }
 
-intervals.push(setInterval(updateRandomCoin, 35 * 60 * 1000));
-intervals.push(setInterval(updateTrafficMonitor, 35 * 60 * 1000));
+intervals.push(setInterval(reloadConfigs, 15 * 60 * 1000));
 // db work
 function encryptPassword(password) {
   const salt = process.env.AUTH_HEX;
@@ -1516,6 +1582,24 @@ router.all("/api/admin/lobby_lock", express.json({ limit: "8kb" }), (req, res) =
     updateReviewPending: isUpdateReviewPending(),
   });
 });
+async function reloadConfigs() {
+  await Promise.all([updateThemeSchedule(), updateTrafficMonitor(), updateRandomCoin()]);
+}
+
+// reloads the remote configs only: no code update, no restart
+router.get("/api/reload_config", async (req, res) => {
+  if (!ADMIN_ENDPOINT_LOGIN || req.query.key !== ADMIN_ENDPOINT_LOGIN) {
+    return res.status(403).json({ success: false, error: "Invalid key." });
+  }
+  await reloadConfigs();
+  return res.json({
+    success: true,
+    fireworksNow: isFireworksTime(),
+    checkMs: SERVER_FIREWORKS_CHECK_MS,
+    chance: SERVER_FIREWORKS_CHANCE,
+  });
+});
+
 router.get("/api/force_update_server", async (req, res) => {
   const { key } = req.query;
 
@@ -2972,6 +3056,7 @@ function handleMessage(ws, data) {
             comp_and_send(player, { type: "start" });
           });
           session.playersReady = 0;
+          session.inGame = true;
         }
       }
     }

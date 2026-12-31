@@ -969,6 +969,8 @@ let shuffle_conf = {
   },
 };
 
+const THEME_FIREWORKS_GAP = { start: [2500, 4900], deck: [10000, 20000] };
+
 let card_name_class = {
   foltest_copper: "royal_%g",
   foltest_bronze: "royal_%g",
@@ -1272,6 +1274,7 @@ let card_name_class = {
   PanTwardowski: "faust_%g",
   wildhuntdog: "monster_%g",
   styleguide: "sky_guide_e_%g",
+  "custom!fireworks_master": "event_%g",
 };
 let classDecorators = {
   undefined: { prefix: "⩫<", suffix: ">⩫" },
@@ -1504,6 +1507,7 @@ let card_gender = {
   skylena: "female",
   motheraurora: "female",
   styleguide: "female",
+  "custom!fireworks_master": "female",
 };
 card_gender.undefined = "male";
 
@@ -1960,6 +1964,7 @@ let ThisDef = {
     CAROUSEL_ANIM_CONFIG: deepClone(CAROUSEL_ANIM_CONFIG),
     coin_cnfg: deepClone(coin_cnfg),
     fog_of_war_conf: deepClone(fog_of_war_conf),
+    THEME_FIREWORKS_GAP: deepClone(THEME_FIREWORKS_GAP),
   },
 };
 
