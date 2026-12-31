@@ -1,0 +1,88 @@
+<small_text.text>
+Letter from Developers
+</small_text.text>
+
+<images.logo>
+https://cdn.discordapp.com/avatars/987284796789116949/20f2aebe59e1ff7029a5f50f19542b95.png?size=1024
+</images.logo>
+
+<images.banner>
+img/web/other/devoutoftown/bar.jpg
+</images.banner>
+
+<box.lines_outline_hex>
+#cd900a
+</box.lines_outline_hex>
+
+<box.title>
+Thank you for 2026!
+</box.title>
+
+<box.text>
+## Thank you everyone for this wonderful year!
+This project was kinda my comeback to digging into code, and I am happy that at least a few strangers once every so often played it, and sometimes somebody came to at least load the website
+
+Thank you for a year of ignoring patch notes (I will keep on writing them).
+For a year of patches and cards
+For countless Gwent matches
+
+It's true that without you I would be nothing more than a Jester in an empty castle, but.... **show must go on!**
+
+On **April 27th**, this version of Gwent will turn **one year** old!
+--separator--
+Now time for some numbers from GitHub
+-# (They look about right)
+- **1,181** commits on **193** active days
+- **2,073** files touched
+- **284,235** lines added, **158,774** removed
+- Longest streak: **43** days
+- Busiest day: **19 July** with **31** commits
+
+**Commits by month**
+```
+Apr ███ 36
+May ████████████ 157
+Jun █████████████████ 224
+Jul ████████████████████ 265
+Aug ██████████████ 188
+Sep ████████ 105
+Oct ███████ 94
+Nov ████ 57
+Dec ████ 55
+```
+**By weekday**
+```
+Mon ███████████████████ 174
+Tue ███████████████████ 176
+Wed ██████████████████ 171
+Thu ██████████████████ 162
+Fri ████████████████ 150
+Sat ████████████████████ 185
+Sun ██████████████████ 163
+```
+**Most changed files**
+```
+change/appinfo/manifest.json ████████████████████ 652
+…ange/appinfo/latest-sha.txt ████████████████████ 644
+javascript/clock_config.bin  ███████████ 354
+javascript/gwent.js          █████████ 306
+change/index.json            █████ 170
+…erver/deafult_expanded.json █████ 155
+javascript/defines.js        █████ 149
+javascript/cards.js          ████ 138
+```
+That's **284,235** lines added, **158,774** removed and **2,073** files touched!
+Thank you everyone, thank you
+</box.text>
+
+<button.name>
+CLOSE
+</button.name>
+
+<load.text>
+<l>INCOMING MESSAGE</l>
+</load.text>
+
+<load.duration_ms>
+1000
+</load.duration_ms>
