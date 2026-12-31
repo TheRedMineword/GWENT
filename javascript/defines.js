@@ -1813,6 +1813,13 @@ let replay_instruments = {
     cut: 7000,
   },
   musicbox: { h: [1, 0, 0, 0.35, 0, 0, 0.15], a: 0.002, hold: 0.03, cut: 6000 },
+  taepyeongso: {
+    h: [1, 0.65, 0.45, 0.35, 0.25, 0.2],
+    a: 0.025,
+    hold: 0.96,
+    cut: 6500,
+    vib: 5.5,
+  },
 };
 
 // abc: ABC notation, or a base64 MIDI file (starts with "TVRoZA") or data uri
