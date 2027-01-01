@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GWENT translator</title>
+<style>
+:root{color-scheme:dark;--bg:#1d1712;--panel:#2a2119;--line:#4b3b29;--ink:#eee3ce;--dim:#a8987c;--gold:#d9a93f;--bad:#e0765a;--ok:#8fb573}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif;height:100vh;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;gap:6px;padding:8px;border-bottom:1px solid var(--line);align-items:center}
+h1{font:600 20px Georgia,serif;color:var(--gold);margin:0 8px 0 0}
+button,select,input,textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:5px 9px}
+button{cursor:pointer}button:hover,:focus-visible{border-color:var(--gold)}
+#bar{height:8px;background:var(--panel);display:flex}#bar i{background:var(--ok)}#bar b{background:var(--gold)}
+#stat{padding:4px 8px;color:var(--dim)}
+main{flex:1;display:grid;grid-template-columns:280px 1fr 340px;min-height:0}main>*{overflow:auto;padding:10px}
+#list{border-right:1px solid var(--line);padding:0}#side{border-left:1px solid var(--line)}
+.row{padding:5px 10px;border-left:4px solid var(--bad);border-bottom:1px solid var(--line);cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.row small{display:block;color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+.row.done{border-left-color:var(--ok)}.row.same,.row.stale{border-left-color:var(--gold)}.row.ignored{border-left-color:var(--line);opacity:.55}.row.on{background:var(--panel)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel);padding:8px;margin:4px 0 12px}
+textarea{width:100%;min-height:130px}img{max-width:150px;margin:0 8px 8px 0}a{color:var(--gold)}h3{margin:8px 0 2px;font-size:14px;color:var(--dim)}
+h1 img{height:34px;vertical-align:middle;margin-right:6px}
+#load{position:fixed;inset:0;z-index:9;background:var(--bg);display:grid;place-content:center;justify-items:center;gap:12px;padding:20px;text-align:center}
+#load[hidden]{display:none}#load progress{width:min(320px,80vw);height:12px;accent-color:var(--gold)}
+header{background:var(--panel)}#edit{background:linear-gradient(#1d1712e8,#1d1712e8),var(--art,none) center/cover}
+.row{white-space:normal;padding:9px 10px}.row b{display:block;font-weight:600}.tag{color:var(--gold)}
+.ico{width:34px;vertical-align:middle;margin:0 6px 0 0}#edit button{min-height:40px;margin:0 4px 6px 0}#ok{background:var(--gold);color:#1d1712;font-weight:600}
+nav{display:none}
+@media(max-width:850px){body{height:100dvh}header{max-height:32dvh;overflow:auto}h1{width:100%}
+main{display:block;flex:1;min-height:0}main>*{display:none;height:100%;border:0}#list{max-height:none}
+body[data-tab=list] #list,body[data-tab=edit] #edit,body[data-tab=side] #side{display:block}
+nav{display:flex;padding-bottom:env(safe-area-inset-bottom)}nav button{flex:1;min-height:48px}
+button,select,input,textarea{font-size:16px}.on-tab{color:var(--gold);border-color:var(--gold)}}
+dialog{width:min(1000px,96vw);height:90dvh;padding:0;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+dialog[open]{display:flex;flex-direction:column}#dhead{padding:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#dtext{flex:1;overflow:auto;margin:0;font:13px/1.5 ui-monospace,monospace}#dtext .m{color:var(--bad)}#dtext .p{color:var(--ok)}#dtext .c{color:var(--dim)}
+.row.english{border-left-color:var(--gold)}
+#ewrap{flex:1;overflow:auto;min-height:0}#estack{display:grid}
+#estack>*{grid-area:1/1;margin:0;padding:10px;border:0;border-radius:0;font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;letter-spacing:0;font-variant-ligatures:none}
+#estack textarea{background:transparent;color:transparent;caret-color:var(--ink);resize:none;overflow:hidden;min-height:0}
+#estack pre{background:none;pointer-events:none}
+#estack .c{color:var(--dim)}#estack .n{color:var(--gold)}#estack .k{color:#7fb4d9}#estack .v{color:var(--ok)}#estack .h{color:#d59be0}#estack .x{color:var(--bad);text-decoration:underline wavy}
+#ehelp{border-top:1px solid var(--line);padding:8px;max-height:28%;overflow:auto;background:var(--panel);white-space:pre-wrap}
+</style>
+<body data-tab="list"><div id="load"><img id="logo" alt="" width="120"><div id="step" role="status">Opening the tavern…</div><progress id="pg" max="1" value="0"></progress><button id="retry" hidden>Try again</button></div>
+<header><h1><img id="logo2" alt="">GWENT translator</h1>
+<select id="lang" aria-label="Target language"></select><button id="add">New language</button>
+<select id="filter" aria-label="Filter"><option value="todo">Needs work</option><option value="">All</option><option>missing</option><option>same</option><option>stale</option><option value="english">looks English</option><option>done</option><option>ignored</option></select>
+<input id="q" placeholder="Search key or text">
+<button id="diff">Diff view</button><button id="code">Edit as .js</button><button id="upd">Update from GitHub</button><button id="ign">Ignore “don't translate”</button>
+<button id="imp">Import WIP</button><button id="wip">Save WIP .json</button><button id="js">Export .js</button>
+<label><input type="checkbox" id="complete"> Mark complete</label><input type="file" id="file" accept=".json" hidden></header>
+<div id="bar"><i></i><b></b></div><div id="stat" role="status">Loading…</div>
+<main><div id="list"></div><section id="edit"></section><aside id="side"></aside></main><nav><button data-t="list" class="on-tab">Strings</button><button data-t="edit">Translate</button><button data-t="side">Card and usage</button></nav>
+<dialog id="dlg" aria-label="Diff view"><div id="dhead"><b id="dcount"></b><button id="dcopy">Copy</button><button id="ddown">Download .diff.js</button><button id="dclose">Close</button></div><pre id="dtext"></pre></dialog>
+<dialog id="edlg" aria-label="Edit as .js"><div id="dhead2" style="padding:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b id="ecount"></b><span>Changes save as you type.</span><button id="eclose">Close</button></div>
+<div id="ewrap"><div id="estack"><pre id="ehl" aria-hidden="true"></pre><textarea id="ein" spellcheck="false" aria-label="Translations as code"></textarea></div></div><div id="ehelp" role="status"></div></dialog>
+<script>
+const REPO="TheRedMineword/GWENT",DIR="javascript/translations/strings/";
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let sha,tree,src={},STR={},pos={},code={},cards={},lang="pl",cur,S={edits:{},ignored:{},seen:{},complete:{}};
+try{Object.assign(S,JSON.parse(localStorage.gwentTr||"{}"))}catch{}
+const save=()=>{try{localStorage.gwentTr=JSON.stringify(S)}catch{$("stat").textContent="Browser storage failed. Save a WIP file."}};
+const raw=p=>`https://raw.githubusercontent.com/${REPO}/${sha}/${p}`;
+const get=async u=>{const r=await fetch(u);if(!r.ok)throw Error(r.status+" "+u);return r};
+function flat(o,p="",out={}){for(const k in o){const v=o[k];if(v&&typeof v=="object")flat(v,p+k+".",out);else if(typeof v=="string")out[p+k]=v}return out}
+
+// key path -> line number, by walking braces and property names
+function locate(text){const out={},st=[],re=/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|[\p{L}\p{N}_$]+|[{}\[\],:]|\n/gu;
+ let m,line=1,last,key,keyLine;
+ const path=()=>[...st.map(f=>f.name),key??(st.at(-1)?.arr?st.at(-1).i:null)].filter(x=>x!=null).join(".");
+ while(m=re.exec(text)){const t=m[0];
+  if(t=="\n"){line++;continue}if(t[0]=="/"){line+=t.split("\n").length-1;continue}
+  if(t=="{"||t=="["){st.push({name:st.length?(key??(st.at(-1).arr?st.at(-1).i:null)):null,arr:t=="[",i:0});key=null}
+  else if(t=="}"||t=="]"){st.pop();key=null}
+  else if(t==":"){key=last.replace(/^["'`]|["'`]$/g,"");keyLine=line}
+  else if(t==","){if(st.at(-1)?.arr)st.at(-1).i++;key=null}
+  else{last=t;if(st.length){const p=path();if(p&&(key!=null||st.at(-1).arr))out[p]??=st.at(-1).arr?line:keyLine}}
+  line+=t.split("\n").length-1}
+ return out}
+
+let got=0,all=1;
+const progress=(text,v)=>{$("step").textContent=text;$("pg").value=v};
+const tick=what=>{got++;progress(`${what}: ${got} of ${all}`,.1+.9*got/all)};
+const art=()=>{const u=p=>tree.includes(p)?raw(p):"";$("logo").src=$("logo2").src=u("img/web/logo.png");
+ const bg=u(innerWidth<850?"img/backgrounds/__mobile/normal.jpg":"img/backgrounds/normal/start.jpg");if(bg)$("edit").style.setProperty("--art",`url("${bg}")`)};
+const icon=n=>tree.includes(`img/icons/${n}.png`)?`<img class="ico" src="${raw(`img/icons/${n}.png`)}" alt="">`:"";
+const nice=k=>{const p=k.split(".");if(p[0]=="card")return STR.en.card?.[p[1]]||p[1];return p.slice(-2).join(" › ").replace(/_/g," ")};
+const LABEL={english:"Looks like English",done:"Translated",same:"Same as English",stale:"English changed",missing:"Not translated",ignored:"Ignored"};
+async function load(){try{
+ $("load").hidden=false;$("retry").hidden=true;progress("Asking GitHub for the latest version",.02);
+ $("stat").textContent="Fetching from GitHub…";
+ sha=(await(await get(`https://api.github.com/repos/${REPO}/commits/main`)).json()).sha;
+ tree=(await(await get(`https://api.github.com/repos/${REPO}/git/trees/${sha}?recursive=1`)).json()).tree.map(f=>f.path);
+ const langs=tree.filter(p=>p.startsWith(DIR)&&/\/[a-z]{2}(-\w+)?\.js$/.test(p)).map(p=>p.slice(DIR.length,-3));
+ art();progress("Reading the file list",.08);
+ STR={};src={};code={};pos={};
+ const files=tree.filter(p=>/\.(js|html)$/.test(p)&&(!p.startsWith(DIR)||p.endsWith("/END.js"))&&!/\.min\.|jszip|hls|^exe\//.test(p));
+ got=0;all=langs.length+files.length;
+ await Promise.all(langs.map(async l=>{src[l]=await(await get(raw(DIR+l+".js"))).text();const o={};Function("STRNG",src[l])(o);STR[l]=o[l];pos[l]=locate(src[l]);tick("Languages and code")}));
+ await Promise.all(files.map(async p=>code[p]=(await(await get(raw(p))).text()).split("\n"),tick("Languages and code")));
+ cards={};for(const b of (code["javascript/cards.js"]||[]).join("\n").match(/\{[^{}]*filename:[^{}]*\}/g)||[]){const f=n=>b.match(RegExp("\\b"+n+':\\s*"([^"]*)"'))?.[1]||"";cards[f("filename")]={file:f("filename"),deck:f("deck"),row:f("row"),strength:f("strength"),ability:f("ability")}}
+ // remember English to flag changes on the next update
+ const en=flat(STR.en);let changed=0,fresh=0;S.stale??={};
+ for(const k in en){if(k in S.seen){if(S.seen[k]!=en[k]){S.stale[k]=S.seen[k];changed++}}else if(Object.keys(S.seen).length)fresh++;}
+ S.seen=en;save();vocab=new Set(Object.values(en).flatMap(words));
+ $("lang").innerHTML=[...new Set([...langs,...Object.keys(S.edits),lang])].filter(l=>l!="en").map(l=>`<option>${esc(l)}</option>`).join("");
+ $("lang").value=lang;render();$("stat").textContent+=` · commit ${sha.slice(0,7)}, ${fresh} new, ${changed} changed since last load`;$("load").hidden=true;
+}catch(e){$("retry").hidden=false;$("step").textContent="Could not load: "+e.message+". GitHub limits anonymous requests, so wait a bit if you reloaded often.";$("stat").textContent="Could not load: "+e.message+" (GitHub limits anonymous requests; try again later)."}}
+
+const mine=k=>S.edits[lang]?.[k]?.v;
+const value=k=>mine(k)??flat(STR[lang]||{})[k];
+let cache,vocab=new Set();
+// Spots text that is still English, including old English that no longer matches en.js
+const words=s=>String(s).replace(/<[^>]*>|\$\{[^}]*\}|\{\w+\}|%\w+%?/g," ").toLowerCase().match(/\p{L}+(?:'\p{L}+)?/gu)||[];
+const EN_ONLY=new Set("the and you your of to is are this that with from when card cards has have can cannot their any each after before for on be been it its they them which opponent opponent's".split(" "));
+function english(v){const w=words(v);if(!w.length)return false;
+ const hits=w.filter(x=>EN_ONLY.has(x)).length;
+ if(hits>=2&&hits/w.length>=.15)return true;
+ // short titles: every word is one that en.js uses
+ return w.length>1&&w.length<=6&&w.every(x=>vocab.has(x))}
+function state(k){if(S.ignored[lang]?.[k])return"ignored";const v=mine(k)??cache[k],e=S.edits[lang]?.[k];
+ if(v===undefined||v==="")return"missing";
+ if(e?e.en!=S.seen[k]:k in S.stale)return"stale";
+ if(!e&&v==S.seen[k])return"same";
+ if(!e&&lang!="en"&&english(v))return"english";
+ return"done"}
+function render(){cache=flat(STR[lang]||{});const n={done:0,same:0,stale:0,english:0,missing:0,ignored:0},q=$("q").value.toLowerCase(),f=$("filter").value;let h="";
+ for(const k in S.seen){const s=state(k);n[s]++;const v=mine(k)??cache[k]??"";
+  if((f=="todo"?s=="done"||s=="ignored":f&&s!=f)||q&&!(k+"\n"+S.seen[k]+"\n"+v).toLowerCase().includes(q))continue;
+  h+=`<div tabindex="0" class="row ${s}${k==cur?" on":""}" data-k="${esc(k)}"><b>${esc(nice(k))}</b><span class="tag">${LABEL[s]}</span><small>${esc(S.seen[k])}</small></div>`}
+ $("list").innerHTML=h||"<p>Nothing left here. Try the “All” filter.</p>";
+ const total=Object.keys(S.seen).length-n.ignored||1,pc=x=>100*x/total;
+ document.querySelector("#bar i").style.width=pc(n.done)+"%";document.querySelector("#bar b").style.width=pc(n.same+n.stale+n.english)+"%";
+ $("stat").textContent=`${Math.floor(pc(n.done))}% done · ${n.missing} missing · ${n.same} same as English · ${n.stale} English changed · ${n.english} look English · ${n.ignored} ignored`;
+ $("complete").checked=!!S.complete[lang]}
+
+// strings matching the current filter and search, as a .js-style diff: - English, + current
+function diffText(){const q=$("q").value.toLowerCase(),f=$("filter").value,out=[];let n=0;
+ for(const k in S.seen){const s=state(k),v=value(k)??"";
+  if((f=="todo"?s=="done"||s=="ignored":f&&s!=f)||q&&!(k+"\n"+S.seen[k]+"\n"+v).toLowerCase().includes(q))continue;
+  n++;const at=pos[lang]?.[k];
+  out.push(`// ${LABEL[s]}${at?`, ${lang}.js line ${at}`:""}`);
+  if(S.stale[k]!=null)out.push(`// old English: ${JSON.stringify(S.stale[k])}`);
+  out.push(`- ${JSON.stringify(k)}: ${JSON.stringify(S.seen[k])},`,`+ ${JSON.stringify(k)}: ${JSON.stringify(v)},`,"")}
+ return{n,text:out.join("\n")}}
+function context(l,k){const n=pos[l]?.[k];if(!n)return"";const L=src[l].split("\n"),a=Math.max(0,n-4);
+ return`<h3><a target="_blank" href="https://github.com/${REPO}/blob/${sha}/${DIR}${l}.js#L${n}">${l}.js line ${n}</a></h3><pre>${esc(L.slice(a,n+3).join("\n"))}</pre>`}
+// getTranslation and every function that passes its argument on to it, with the key prefix each one adds
+function wrappers(){const w={getTranslation:"",getTranslation_cards:"",getTranslation_cards_eng:""},all=Object.values(code).map(l=>l.join("\n")).join("\n");
+ const defs=[...all.matchAll(/function\s+(\w+)\s*\(\s*(\w+)[^)]*\)\s*\{/g)];
+ for(let pass=0;pass<4;pass++)for(const d of defs){const body=all.slice(d.index+d[0].length,d.index+d[0].length+250).split(/\n\}/)[0];
+  for(const c of body.matchAll(/(\w+)\(\s*`([\w.]*)\$\{(\w+)\}`/g))if(c[1]in w&&c[3]==d[2]&&!(d[1]in w))w[d[1]]=w[c[1]]+c[2]}
+ return w}
+function find(re,max=6){const hit=[];for(const f in code)code[f].forEach((l,i)=>{if(hit.length<max&&re.test(l)&&!/^\s*(\/\/|(async )?function )/.test(l))hit.push([f,i])});return hit}
+const rx=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+function trace(k){const w=wrappers(),p=k.split("."),out=[],add=(why,hit)=>hit.length&&out.push([why,hit]);
+ // exact key first, then each parent object
+ for(let end=p.length;end>0&&!out.length;end--){const key=p.slice(0,end).join(".");
+  for(const[fn,pre]of Object.entries(w))if(key.startsWith(pre))add(`${fn}("${key.slice(pre.length)}")${pre?`, which adds "${pre}"`:""}${end<p.length?`, then reads .${p.slice(end).join(".")}`:""}`,find(RegExp(`\\b${fn}\\(\\s*["'\`]${rx(key.slice(pre.length))}["'\`]`)))}
+ // keys built at runtime, such as ability.${id}.name
+ if(!out.length)for(const[fn,pre]of Object.entries(w))for(let end=p.length-1;end>0;end--){const head=p.slice(0,end).join(".")+".";if(head.startsWith(pre)&&head.length>pre.length){const h=find(RegExp(`\\b${fn}\\(\\s*\`${rx(head.slice(pre.length))}\\$\\{`));if(h.length){add(`${fn} with a key built at runtime`,h);break}}}
+ // parent object kept in a variable, then a field read from it: json = getTranslation("_info"); json.msg
+ const parts=[...out];for(const[why,hit]of parts){const rest=why.split("then reads .")[1];if(!rest)continue;
+  for(const[f,i]of hit){const v=code[f][i].match(/(\w+)\s*=\s*\w+\(/)?.[1];if(!v)continue;
+   const at=code[f].slice(i,i+12).map((l,n)=>l.includes(v+"."+rest)?[f,i+n]:null).filter(Boolean);add(`${v}.${rest} is read here`,at)}}
+ // follow where the result goes next
+ const props=new Set();for(const[,hit]of out)for(const[f,i]of hit){const m=(code[f][i-1]+" "+code[f][i]).match(/\.(\w+)\s*=\s*\w*(getTranslation|getUi)/);if(m&&m[1].length>5&&!/^(textContent|innerHTML|innerText|placeholder)$/.test(m[1]))props.add(m[1])}
+ for(const x of props)add(`then stored in .${x} and read here`,find(RegExp(`\\.${x}\\b(?!\\s*=[^=])`)));
+ const dict={ability:"ability_dict",factions:"factions",card:"card_dict"}[p[0]];
+ if(dict&&p[1]!="leader")add(`then copied into ${dict} and read here`,find(RegExp(`\\b${dict}\\b.*${rx(p[1])}|\\b${dict}\\[`),8));
+ return out}
+function usages(k){const res=trace(k);if(!res.length)return"<p>No call found. The key may be built in a way this tool can't follow.</p>";
+ return res.map(([why,hit])=>`<h3>${esc(why)}</h3>`+hit.map(([f,i])=>`<a target="_blank" href="https://github.com/${REPO}/blob/${sha}/${f}#L${i+1}">${f}:${i+1}</a><pre>${esc(code[f].slice(Math.max(0,i-2),i+3).join("\n").slice(0,600))}</pre>`).join("")).join("")}
+function cardView(k){const p=k.split(".");
+ const list=p[0]=="card"?[cards[p[1]]].filter(Boolean):p[0]=="ability"?Object.values(cards).filter(c=>c.ability.split(" ").includes(p[1])).slice(0,4):[];
+ return list.map(c=>{const im=tree.find(x=>x.startsWith(`img/sm/${c.deck}_${c.file}`)&&/^(_\d+)?\.(jpg|png|webp)$/.test(x.slice(`img/sm/${c.deck}_${c.file}`.length)));
+  return`<figure style="margin:0">${im?`<img src="${raw(im)}" alt="${esc(c.file)}">`:tree.includes(`img/icons/deck_back_${c.deck}.jpg`)?`<img src="${raw(`img/icons/deck_back_${c.deck}.jpg`)}" alt="">`:""}<figcaption>${c.row?icon("card_row_"+c.row):""}${esc(STR.en.card[c.file]||c.file)}: ${esc(c.deck)}, ${esc(c.row||"no row")}, strength ${esc(c.strength)}, ${esc(c.ability||"no ability")}</figcaption></figure>`}).join("")}
+const marks=s=>(s.match(/%s|\{\w+\}|\$\{[^}]+\}|<[^>]+>|\n/g)||[]).sort().join();
+function check(){const v=$("t").value;$("warn").textContent=v&&marks(v)!=marks(S.seen[cur])?"Placeholders, tags or line breaks differ from English.":""}
+function open(k){cur=k;const e=S.edits[lang]?.[k],old=S.stale[k];
+ $("edit").innerHTML=`<h2 style="font:600 22px Georgia,serif;margin:0;overflow-wrap:anywhere">${k.startsWith("ability.")?icon("card_ability_"+k.split(".")[1]):""}${esc(nice(k))}</h2><small style="color:var(--dim);overflow-wrap:anywhere">${esc(k)}</small><h3>English says</h3><pre>${esc(S.seen[k])}</pre>${old!=null?`<h3>Previous English</h3><pre>${esc(old)}</pre>`:""}
+ <h3>Your translation (${esc(lang)})</h3><textarea id="t" placeholder="Write it the way a player would say it">${esc(value(k)??"")}</textarea><p id="warn" style="color:var(--bad)"></p>
+ <button id="ok">Save and next</button><button id="copy">Start from English</button><button id="skip">${S.ignored[lang]?.[k]?"Stop ignoring":"Ignore string"}</button>
+ ${Object.keys(STR).filter(l=>l!="en"&&l!=lang).map(l=>`<h3>${l}</h3><pre>${esc(flat(STR[l])[k]??"(missing)")}</pre>`).join("")}${context("en",k)}${context(lang,k)}`;
+ $("side").innerHTML=cardView(k)+"<h3>Where it is used</h3>"+usages(k);
+ const put=()=>{(S.edits[lang]??={})[k]={v:$("t").value,en:S.seen[k]};save()};
+ $("copy").onclick=()=>{$("t").value=S.seen[k];put();check();$("t").focus()};
+ $("t").oninput=()=>{put();check()};check();
+ $("ok").onclick=()=>{put();const next=document.querySelector(".row.on")?.nextElementSibling?.dataset.k;render();if(next)open(next)};
+ $("skip").onclick=()=>{const g=S.ignored[lang]??={};g[k]?delete g[k]:g[k]=true;save();render();open(k)};
+ document.querySelectorAll(".row").forEach(r=>r.classList.toggle("on",r.dataset.k==k))}
+const tab=t=>{document.body.dataset.tab=t;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on-tab",b.dataset.t==t))};
+
+function build(){const out=structuredClone(STR[lang]||{});
+ const edits=S.edits[lang]||{};
+ for(const k in edits){const{v}=edits[k];if(!v||S.ignored[lang]?.[k])continue;const p=k.split(".");let o=out,e=STR.en;
+  p.slice(0,-1).forEach(s=>{e=e?.[s];o=o[s]??=Array.isArray(e)?structuredClone(e):{}});o[p.at(-1)]=v}
+ out._info??=structuredClone(STR.en._info);out._info.translated=!!S.complete[lang];return out}
+function down(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click();URL.revokeObjectURL(a.href)}
+$("list").onclick=e=>{const r=e.target.closest(".row");if(r){open(r.dataset.k);tab("edit");$("edit").scrollTop=0}};
+document.querySelector("nav").onclick=e=>{if(e.target.dataset.t)tab(e.target.dataset.t)};
+$("retry").onclick=()=>load();
+$("list").onkeydown=e=>{if(e.key=="Enter")$("list").onclick(e)};
+$("q").oninput=$("filter").onchange=render;
+$("lang").onchange=()=>{lang=$("lang").value;cur=null;$("edit").innerHTML=$("side").innerHTML="";render()};
+$("add").onclick=()=>{const l=prompt("Language code, for example fr")?.trim().toLowerCase();if(!/^[a-z]{2}(-[a-z]+)?$/.test(l||"")||l=="en")return;S.edits[l]??={};save();if(![...$("lang").options].some(o=>o.value==l))$("lang").add(new Option(l));$("lang").value=l;$("lang").onchange()};
+$("upd").onclick=load;
+$("ign").onclick=()=>{const g=S.ignored[lang]??={};let n=0;const L=src.en.split("\n");for(const k in S.seen)if(/don'?t translate/i.test(L[pos.en[k]-1]||"")){g[k]=true;n++}save();render();$("stat").textContent+=` · ${n} marked in comments`};
+$("complete").onchange=e=>{S.complete[lang]=e.target.checked;save()};
+$("js").onclick=()=>down(lang+".js",`STRNG[${JSON.stringify(lang)}] = ${JSON.stringify(build(),null,2)};\n`);
+$("wip").onclick=()=>down(`gwent-${lang}.wip.json`,JSON.stringify({lang,commit:sha,edits:S.edits[lang]||{},ignored:S.ignored[lang]||{},complete:!!S.complete[lang]},null,2));
+$("imp").onclick=()=>$("file").click();
+$("file").onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!/^[a-z]{2}(-[a-z]+)?$/.test(d.lang)||!d.edits)throw 0;lang=d.lang;S.edits[lang]={...S.edits[lang],...d.edits};S.ignored[lang]={...S.ignored[lang],...d.ignored};S.complete[lang]=d.complete;save();load()}catch{$("stat").textContent="That file is not a WIP file from this tool."}e.target.value=""};
+$("diff").onclick=()=>{const d=diffText();$("dcount").textContent=`${lang}: ${d.n} strings`;
+ $("dtext").innerHTML=d.text.split("\n").map(l=>`<span class="${{"-":"m","+":"p","/":"c"}[l[0]]||""}">${esc(l)}</span>`).join("\n")||"Nothing matches the current filter.";$("dlg").showModal()};
+$("dclose").onclick=()=>$("dlg").close();
+$("dcopy").onclick=async()=>{try{await navigator.clipboard.writeText(diffText().text);$("dcopy").textContent="Copied"}catch{$("dcopy").textContent="Copy failed, use Download"}};
+$("ddown").onclick=()=>down(lang+".diff.js",diffText().text);
+// editable .js view: one "key": "value", line per string, everything else is a comment
+const LINE=/^(\s*)("(?:\\.|[^"\\])*")(\s*:\s*)("(?:\\.|[^"\\])*")(\s*,?\s*)$/;
+let before={};
+function parseLine(l){const m=l.match(LINE);if(!m)return null;try{return{m,k:JSON.parse(m[2]),v:JSON.parse(m[4])}}catch{return null}}
+function codeText(){const q=$("q").value.toLowerCase(),f=$("filter").value,en=src.en.split("\n"),out=[];before={};
+ for(const k in S.seen){const s=state(k),v=value(k)??"";
+  if((f=="todo"?s=="done"||s=="ignored":f&&s!=f)||q&&!(k+"\n"+S.seen[k]+"\n"+v).toLowerCase().includes(q))continue;
+  before[k]={v,edit:S.edits[lang]?.[k]};
+  out.push(`// [${LABEL[s]}] ${nice(k)}`,`// English: ${JSON.stringify(S.seen[k])}`);
+  if(S.stale[k]!=null)out.push(`// Old English: ${JSON.stringify(S.stale[k])}`);
+  const note=(en[pos.en[k]-1]||"").match(/(?:^|[,{\s])\/\/\s*(.+)$/)?.[1];if(note)out.push(`// Note from en.js: ${note}`);
+  out.push(`${JSON.stringify(k)}: ${JSON.stringify(v)},`,"")}
+ return out.join("\n")}
+const hold=s=>esc(s).replace(/%\w+%?|\{\w+\}|\$\{[^}]*\}|&lt;.*?&gt;|\\n/g,'<span class="h">$&</span>');
+const span=(c,t)=>`<span class="${c}">${t}</span>`;
+function paint(){$("ehl").innerHTML=$("ein").value.split("\n").map(l=>{
+ if(!l.trim())return esc(l);
+ if(l.startsWith("//"))return span(l.startsWith("// [")?"n":"c",esc(l));
+ const p=parseLine(l);if(!p||!(p.k in before))return span("x",esc(l));
+ const m=p.m;return m[1]+span("k",esc(m[2]))+esc(m[3])+span("v",hold(m[4]))+esc(m[5])}).join("\n")+"\n "}
+const tokens=s=>s.match(/%\w+%?|\{\w+\}|\$\{[^}]*\}|<[^>]+>|\n/g)||[];
+function help(){const t=$("ein"),L=t.value.split("\n"),at=t.value.slice(0,t.selectionStart).split("\n").length-1;
+ let i=at;while(i<L.length-1&&(L[i].startsWith("//")))i++;
+ const p=parseLine(L[i]),bad=L.map((l,n)=>l.trim()&&!l.startsWith("//")&&!(parseLine(l)?.k in before)?n+1:0).filter(Boolean);
+ const out=[];
+ if(bad.length)out.push(`Not saved, fix line ${bad.slice(0,8).join(", ")}. Keep each string on one line as "key": "text", and write quotes inside text as \\"`);
+ if(p&&p.k in before){const need=tokens(S.seen[p.k]),have=tokens(p.v),lost=need.filter(x=>{const j=have.indexOf(x);if(j<0)return true;have.splice(j,1);return false}),show=a=>a.map(x=>x=="\n"?"\\n":x).join("  ");
+  out.push(`English: ${S.seen[p.k]}`);
+  if(p.v&&lost.length)out.push(`Missing from your text: ${show(lost)}`);
+  if(p.v&&have.length)out.push(`Not in English: ${show(have)}`);
+  if(need.length)out.push(`Keep these as they are: ${show(need)}`);
+  const other=Object.keys(STR).filter(l=>l!="en"&&l!=lang).map(l=>[l,flat(STR[l])[p.k]]).filter(x=>x[1]);
+  for(const[l,v]of other)out.push(`${l}: ${v}`)}
+ $("ehelp").textContent=out.join("\n")||"Put the cursor on a string to see help."}
+function typed(){for(const l of $("ein").value.split("\n")){const p=parseLine(l);if(!p||!(p.k in before))continue;
+  const b=before[p.k],E=S.edits[lang]??={};
+  if(p.v!=b.v)E[p.k]={v:p.v,en:S.seen[p.k]};else if(b.edit)E[p.k]=b.edit;else delete E[p.k]}
+ save();paint();help()}
+$("code").onclick=()=>{const t=codeText();$("ein").value=t;$("ecount").textContent=`${lang}.js: ${Object.keys(before).length} strings`;paint();$("edlg").showModal();$("ein").setSelectionRange(0,0);help();$("ewrap").scrollTop=0};
+$("ein").oninput=typed;$("ein").onkeydown=e=>{if(e.key=="Enter")e.preventDefault()};
+$("ein").onkeyup=$("ein").onclick=help;
+$("eclose").onclick=()=>$("edlg").close();
+$("edlg").onclose=()=>{render();if(cur)open(cur)};
+load();
+</script></html>

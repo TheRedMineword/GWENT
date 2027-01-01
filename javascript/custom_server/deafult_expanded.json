@@ -69,160 +69,348 @@
     },
     "replay_instruments": {
       "guitar": {
-        "h": [1, 0.6, 0.45, 0.25, 0.2, 0.1, 0.08],
+        "h": [
+          1,
+          0.6,
+          0.45,
+          0.25,
+          0.2,
+          0.1,
+          0.08
+        ],
         "a": 0.004,
         "hold": 0.05,
         "cut": 2800
       },
       "violin": {
-        "h": [1, 0.5, 0.35, 0.25, 0.2, 0.15, 0.1, 0.08],
+        "h": [
+          1,
+          0.5,
+          0.35,
+          0.25,
+          0.2,
+          0.15,
+          0.1,
+          0.08
+        ],
         "a": 0.08,
         "hold": 0.85,
         "cut": 3200,
         "vib": 5.5
       },
       "piano": {
-        "h": [1, 0.4, 0.2, 0.1],
+        "h": [
+          1,
+          0.4,
+          0.2,
+          0.1
+        ],
         "a": 0.005,
         "hold": 0.2,
         "cut": 4000
       },
       "flute": {
-        "h": [1, 0.15, 0.05],
+        "h": [
+          1,
+          0.15,
+          0.05
+        ],
         "a": 0.06,
         "hold": 0.9,
         "cut": 5000,
         "vib": 5
       },
       "strings": {
-        "h": [1, 0.5, 0.33, 0.25, 0.2, 0.16],
+        "h": [
+          1,
+          0.5,
+          0.33,
+          0.25,
+          0.2,
+          0.16
+        ],
         "a": 0.2,
         "hold": 0.8,
         "cut": 2000
       },
       "organ": {
-        "h": [1, 0.8, 0, 0.6, 0, 0, 0, 0.4],
+        "h": [
+          1,
+          0.8,
+          0,
+          0.6,
+          0,
+          0,
+          0,
+          0.4
+        ],
         "a": 0.02,
         "hold": 1,
         "cut": 5000
       },
       "harp": {
-        "h": [1, 0.3, 0.1],
+        "h": [
+          1,
+          0.3,
+          0.1
+        ],
         "a": 0.004,
         "hold": 0.03,
         "cut": 3000
       },
       "bass": {
-        "h": [1, 0.5, 0.2],
+        "h": [
+          1,
+          0.5,
+          0.2
+        ],
         "a": 0.02,
         "hold": 0.6,
         "cut": 900
       },
       "saenghwang": {
-        "h": [1, 0.55, 0.7, 0.35, 0.45, 0.2, 0.25, 0.1, 0.12],
+        "h": [
+          1,
+          0.55,
+          0.7,
+          0.35,
+          0.45,
+          0.2,
+          0.25,
+          0.1,
+          0.12
+        ],
         "a": 0.07,
         "hold": 0.95,
         "cut": 4500
       },
       "lute": {
-        "h": [1, 0.55, 0.3, 0.2, 0.1, 0.05],
+        "h": [
+          1,
+          0.55,
+          0.3,
+          0.2,
+          0.1,
+          0.05
+        ],
         "a": 0.004,
         "hold": 0.04,
         "cut": 3200
       },
       "gayageum": {
-        "h": [1, 0.7, 0.4, 0.3, 0.15, 0.08],
+        "h": [
+          1,
+          0.7,
+          0.4,
+          0.3,
+          0.15,
+          0.08
+        ],
         "a": 0.003,
         "hold": 0.05,
         "cut": 3600,
         "vib": 4
       },
       "haegeum": {
-        "h": [1, 0.8, 0.65, 0.5, 0.4, 0.3, 0.2],
+        "h": [
+          1,
+          0.8,
+          0.65,
+          0.5,
+          0.4,
+          0.3,
+          0.2
+        ],
         "a": 0.07,
         "hold": 0.85,
         "cut": 3800,
         "vib": 6
       },
       "daegeum": {
-        "h": [1, 0.35, 0.2, 0.15, 0.1, 0.08],
+        "h": [
+          1,
+          0.35,
+          0.2,
+          0.15,
+          0.1,
+          0.08
+        ],
         "a": 0.07,
         "hold": 0.9,
         "cut": 4200,
         "vib": 4.5
       },
       "piri": {
-        "h": [1, 0.9, 0.8, 0.7, 0.5, 0.35, 0.2, 0.15],
+        "h": [
+          1,
+          0.9,
+          0.8,
+          0.7,
+          0.5,
+          0.35,
+          0.2,
+          0.15
+        ],
         "a": 0.04,
         "hold": 0.9,
         "cut": 3500,
         "vib": 5
       },
       "recorder": {
-        "h": [1, 0.05, 0.2, 0, 0.05],
+        "h": [
+          1,
+          0.05,
+          0.2,
+          0,
+          0.05
+        ],
         "a": 0.04,
         "hold": 0.9,
         "cut": 4500
       },
       "clarinet": {
-        "h": [1, 0, 0.7, 0, 0.4, 0, 0.2, 0, 0.1],
+        "h": [
+          1,
+          0,
+          0.7,
+          0,
+          0.4,
+          0,
+          0.2,
+          0,
+          0.1
+        ],
         "a": 0.04,
         "hold": 0.9,
         "cut": 3800
       },
       "oboe": {
-        "h": [1, 0.9, 0.7, 0.5, 0.3, 0.2, 0.1],
+        "h": [
+          1,
+          0.9,
+          0.7,
+          0.5,
+          0.3,
+          0.2,
+          0.1
+        ],
         "a": 0.04,
         "hold": 0.85,
         "cut": 4200,
         "vib": 5
       },
       "horn": {
-        "h": [1, 0.6, 0.4, 0.25, 0.12, 0.06],
+        "h": [
+          1,
+          0.6,
+          0.4,
+          0.25,
+          0.12,
+          0.06
+        ],
         "a": 0.09,
         "hold": 0.85,
         "cut": 1800
       },
       "trumpet": {
-        "h": [1, 0.8, 0.7, 0.6, 0.45, 0.35, 0.25, 0.15],
+        "h": [
+          1,
+          0.8,
+          0.7,
+          0.6,
+          0.45,
+          0.35,
+          0.25,
+          0.15
+        ],
         "a": 0.03,
         "hold": 0.8,
         "cut": 4500
       },
       "bagpipe": {
-        "h": [1, 0.8, 0.9, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2],
+        "h": [
+          1,
+          0.8,
+          0.9,
+          0.7,
+          0.6,
+          0.5,
+          0.4,
+          0.3,
+          0.2
+        ],
         "a": 0.03,
         "hold": 1,
         "cut": 4500
       },
       "cello": {
-        "h": [1, 0.6, 0.45, 0.3, 0.2, 0.15, 0.1],
+        "h": [
+          1,
+          0.6,
+          0.45,
+          0.3,
+          0.2,
+          0.15,
+          0.1
+        ],
         "a": 0.1,
         "hold": 0.85,
         "cut": 1800,
         "vib": 5
       },
       "choir": {
-        "h": [1, 0.5, 0.15, 0.25, 0.1],
+        "h": [
+          1,
+          0.5,
+          0.15,
+          0.25,
+          0.1
+        ],
         "a": 0.25,
         "hold": 0.9,
         "cut": 2200,
         "vib": 4.5
       },
       "bell": {
-        "h": [1, 0, 0.5, 0, 0.4, 0, 0.25, 0, 0, 0.15],
+        "h": [
+          1,
+          0,
+          0.5,
+          0,
+          0.4,
+          0,
+          0.25,
+          0,
+          0,
+          0.15
+        ],
         "a": 0.002,
         "hold": 0.02,
         "cut": 7000
       },
       "musicbox": {
-        "h": [1, 0, 0, 0.35, 0, 0, 0.15],
+        "h": [
+          1,
+          0,
+          0,
+          0.35,
+          0,
+          0,
+          0.15
+        ],
         "a": 0.002,
         "hold": 0.03,
         "cut": 6000
       },
       "taepyeongso": {
-        "h": [1, 0.65, 0.45, 0.35, 0.25, 0.2],
+        "h": [
+          1,
+          0.65,
+          0.45,
+          0.35,
+          0.25,
+          0.2
+        ],
         "a": 0.025,
         "hold": 0.96,
         "cut": 6500,
@@ -253,7 +441,7 @@
         "at": 7
       },
       "card": {
-        "range": "0 \u003C x \u003C 14",
+        "range": "0 < x < 14",
         "banned_abilities": [
           "hero"
         ],
@@ -534,46 +722,56 @@
           "notes": [
             [
               "A4",
-              0],
+              0
+            ],
             [
               "E4",
-              1.2],
+              1.2
+            ],
             [
               "D4",
-              2.4],
+              2.4
+            ],
             [
               "A3",
-              3.6]
+              3.6
+            ]
           ]
         },
         "quarter": {
           "notes": [
             [
               "A4",
-              0]
+              0
+            ]
           ]
         },
         "half": {
           "notes": [
             [
               "A4",
-              0],
+              0
+            ],
             [
               "E4",
-              1.3]
+              1.3
+            ]
           ]
         },
         "threeQuarter": {
           "notes": [
             [
               "A3",
-              0],
+              0
+            ],
             [
               "D4",
-              1.1],
+              1.1
+            ],
             [
               "A4",
-              2.2]
+              2.2
+            ]
           ]
         }
       }
@@ -885,20 +1083,20 @@
     },
     "classDecorators": {
       "undefined": {
-        "prefix": "⩫\u003C",
-        "suffix": "\u003E⩫"
+        "prefix": "⩫<",
+        "suffix": ">⩫"
       },
       "none": {
-        "prefix": "⩫\u003C",
-        "suffix": "\u003E⩫"
+        "prefix": "⩫<",
+        "suffix": ">⩫"
       },
       "skyseasonevent": {
-        "prefix": "⩫\u003C",
-        "suffix": "\u003E⩫"
+        "prefix": "⩫<",
+        "suffix": ">⩫"
       },
       "skyseasonevent_hardcoded": {
-        "prefix": "⩫\u003C",
-        "suffix": "\u003E⩫"
+        "prefix": "⩫<",
+        "suffix": ">⩫"
       },
       "royal": {
         "prefix": "♔ ",
@@ -1465,8 +1663,14 @@
       "puff_color": "175,182,190"
     },
     "THEME_FIREWORKS_GAP": {
-      "start": [2500, 4900],
-      "deck": [10000, 20000]
+      "start": [
+        2500,
+        4900
+      ],
+      "deck": [
+        10000,
+        20000
+      ]
     },
     "always_full_timer_in_patchnotes": true,
     "STRNG": {
@@ -2182,7 +2386,7 @@
           "reinadld": "Reinald",
           "ivald": "Ivald Evil-Eye",
           "motheraurora": "AURORA",
-          "TheWitchers": "W\u003Ccolor=#e91e23\u003E•\u003C/color\u003Ei\u003Ccolor=#02b2e7\u003E•\u003C/color\u003Et\u003Ccolor=#fabc16\u003E•\u003C/color\u003Ec\u003Ccolor=#e91e23\u003E•\u003C/color\u003Eh\u003Ccolor=#02b2e7\u003E•\u003C/color\u003Ee\u003Ccolor=#fabc16\u003E•\u003C/color\u003Er\u003Ccolor=#e91e23\u003E•\u003C/color\u003Es",
+          "TheWitchers": "W<color=#e91e23>•</color>i<color=#02b2e7>•</color>t<color=#fabc16>•</color>c<color=#e91e23>•</color>h<color=#02b2e7>•</color>e<color=#fabc16>•</color>r<color=#e91e23>•</color>s",
           "PanTwardowski": "Master Twardowski",
           "wildhuntdog": "Hounds of the Wild Hunt",
           "styleguide": "Days of Style Guide",
@@ -2407,14 +2611,14 @@
               "hold_progress": "The opponent synchronizes with the game (%x/%y), wait %ss",
               "sync": "The opponent synchronizes with the game, wait %s seconds, and think about the next move",
               "end": "You can play now again",
-              "sidenotif": "\u003Ccolor=#41FA66\u003ESynchronization\u003C/color\u003E\u003Ccolor=#d5cfe3\u003E!\u003C/color\u003E\n\u003Ccolor=#41FA66\u003E%s\u003C/color\u003E \u003Ccolor=#d5cfe3\u003Eseconds!\u003C/color\u003E"
+              "sidenotif": "<color=#41FA66>Synchronization</color><color=#d5cfe3>!</color>\n<color=#41FA66>%s</color> <color=#d5cfe3>seconds!</color>"
             },
-            "end_turn": "\u003Ccolor=#32a852\u003EEnd of \u003C/color\u003E\u003Ccolor=#abebe2\u003E%s\u003C/color\u003E\u003Ccolor=#32a852\u003E turn\u003C/color\u003E",
+            "end_turn": "<color=#32a852>End of </color><color=#abebe2>%s</color><color=#32a852> turn</color>",
             "no_op_start": "Cannot start game: waiting for second player.",
             "me_ready": "You are ready, please wait for opponent!",
             "me_unready": "You are no longer ready!",
-            "redraw": "\u003Ccolor=#d5cfe3\u003EYou redrawed card\u003C/color\u003E \u003Ccolor=#fa4441\u003E%x\u003C/color\u003E \u003Ccolor=#d5cfe3\u003Efor a\u003C/color\u003E \u003Ccolor=#41fa66\u003E%y\u003C/color\u003E",
-            "bucket": "\u003Ccolor=#d5cfe3\u003EA new card has been added to the bucket:\u003C/color\u003E \u003Ccolor=#41fa66\u003E%s\u003C/color\u003E",
+            "redraw": "<color=#d5cfe3>You redrawed card</color> <color=#fa4441>%x</color> <color=#d5cfe3>for a</color> <color=#41fa66>%y</color>",
+            "bucket": "<color=#d5cfe3>A new card has been added to the bucket:</color> <color=#41fa66>%s</color>",
             "queueCarousel_other": {
               "eredin1": "Choose a card to banish (1/2)",
               "eredin2": "Choose a card to banish (2/2)",
@@ -2498,10 +2702,10 @@
             "fogofwar": "Heavy fog has descended\nNo one can see opponent side!"
           },
           "notif_side": {
-            "ts": "Traveling Spirit \u003Ccolor=#00ff00\u003E%s\u003C/color\u003E now visits \u003Ccolor=#add8e6\u003ESky Kingdom\u003C/color\u003E\nUntil: \u003Ccolor=#90D5FF\u003E\u003C$enddatelocal\u003E\u003C/color\u003E",
+            "ts": "Traveling Spirit <color=#00ff00>%s</color> now visits <color=#add8e6>Sky Kingdom</color>\nUntil: <color=#90D5FF><$enddatelocal></color>",
             "moon": {
-              "new": "The game board is shrouded in darkness; no \u003Ccolor=#DDE8EB\u003EMoonlight\u003C/color\u003E is comes from the sky.\nUntil \u003Ccolor=#90D5FF\u003E\u003C$enddatelocal\u003E\u003C/color\u003E\n\u003Ccolor=#DDE8EB\u003ENew Moon\u003C/color\u003E happening at \u003Ccolor=#90D5FF\u003E%s\u003C/color\u003E",
-              "full": "The light of the \u003Ccolor=#DDE8EB\u003EFull Moon\u003C/color\u003E illuminates the boards.\nUntil \u003Ccolor=#90D5FF\u003E\u003C$enddatelocal\u003E\u003C/color\u003E\n\u003Ccolor=#DDE8EB\u003EFull Moon\u003C/color\u003E happening at \u003Ccolor=#90D5FF\u003E%s\u003C/color\u003E"
+              "new": "The game board is shrouded in darkness; no <color=#DDE8EB>Moonlight</color> is comes from the sky.\nUntil <color=#90D5FF><$enddatelocal></color>\n<color=#DDE8EB>New Moon</color> happening at <color=#90D5FF>%s</color>",
+              "full": "The light of the <color=#DDE8EB>Full Moon</color> illuminates the boards.\nUntil <color=#90D5FF><$enddatelocal></color>\n<color=#DDE8EB>Full Moon</color> happening at <color=#90D5FF>%s</color>"
             }
           },
           "mmenu": {
@@ -2658,23 +2862,23 @@
           }
         },
         "cardsoftheday": {
-          "topic": "\u003Ccolor=#96FF03\u003EToday's boosted cards!\u003C/color\u003E",
-          "for_each_card_line": "\u003Ccolor=#96FF03\u003E• \u003C/color\u003E\u003Ccolor=#94AB6F\u003E\"\u003C/color\u003E\u003Ccolor=#D7FAE9\u003E%s\u003C/color\u003E\u003Ccolor=#94AB6F\u003E\"\u003C/color\u003E",
-          "bottom": "\u003Ccolor=#96FF03\u003EEach card on this list receives \u003C/color\u003E\u003Ccolor=#D7FAE9\u003E%s\u003C/color\u003E\u003Ccolor=#96FF03\u003E additional copies!\u003C/color\u003E"
+          "topic": "<color=#96FF03>Today's boosted cards!</color>",
+          "for_each_card_line": "<color=#96FF03>• </color><color=#94AB6F>\"</color><color=#D7FAE9>%s</color><color=#94AB6F>\"</color>",
+          "bottom": "<color=#96FF03>Each card on this list receives </color><color=#D7FAE9>%s</color><color=#96FF03> additional copies!</color>"
         },
         "discord": {
           "op": "Your opponent",
-          "discord_registered": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Registered client session to: \u003Ccolor=#AAAAFF\u003E%s\u003C/color\u003E",
-          "discord_unregistered": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Client unregistered from Discord.",
-          "discord_bet_placed_me": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: You bet \u003Ccolor=#FFD700\u003E%s\u003C/color\u003E. Pot so far: \u003Ccolor=#FFD700\u003E%s\u003C/color\u003E",
-          "discord_bet_placed_op": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: %s bet \u003Ccolor=#FFD700\u003E%s\u003C/color\u003E. Pot so far: \u003Ccolor=#FFD700\u003E%s\u003C/color\u003E",
-          "discord_both_bet": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Both players have bet! Pot: \u003Ccolor=#FFD700\u003E%s\u003C/color\u003E",
-          "discord_payout_win": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: You won the bet! \u003Ccolor=#55FF55\u003E+%s\u003C/color\u003E credited.",
-          "discord_payout_lose": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: You lost the bet. \u003Ccolor=#FF5555\u003E-%s\u003C/color\u003E deducted.",
-          "discord_refund": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Bet refunded: \u003Ccolor=#AAAAAA\u003E%s\u003C/color\u003E.",
-          "discord_error_not_registered": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: You need to \u003Ccolor=#FFAA00\u003E!registerclient\u003C/color\u003E on Discord first.",
-          "discord_error_generic": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Something went wrong \u003Ccolor=#FF5555\u003E(%s)\u003C/color\u003E.",
-          "discord_card_recived": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Received inventory from \u003Ccolor=#2121DB\u003Ediscord\u003C/color\u003E!\nSynced \u003Ccolor=#FFD700\u003E%s\u003C/color\u003E cards!\n\u003Ccolor=#AAAAFF\u003EIf you don't see these cards, please refresh the current faction's deck builder by changing faction!\u003C/color\u003E"
+          "discord_registered": "<color=#2121DB>DISCORD</color>: Registered client session to: <color=#AAAAFF>%s</color>",
+          "discord_unregistered": "<color=#2121DB>DISCORD</color>: Client unregistered from Discord.",
+          "discord_bet_placed_me": "<color=#2121DB>DISCORD</color>: You bet <color=#FFD700>%s</color>. Pot so far: <color=#FFD700>%s</color>",
+          "discord_bet_placed_op": "<color=#2121DB>DISCORD</color>: %s bet <color=#FFD700>%s</color>. Pot so far: <color=#FFD700>%s</color>",
+          "discord_both_bet": "<color=#2121DB>DISCORD</color>: Both players have bet! Pot: <color=#FFD700>%s</color>",
+          "discord_payout_win": "<color=#2121DB>DISCORD</color>: You won the bet! <color=#55FF55>+%s</color> credited.",
+          "discord_payout_lose": "<color=#2121DB>DISCORD</color>: You lost the bet. <color=#FF5555>-%s</color> deducted.",
+          "discord_refund": "<color=#2121DB>DISCORD</color>: Bet refunded: <color=#AAAAAA>%s</color>.",
+          "discord_error_not_registered": "<color=#2121DB>DISCORD</color>: You need to <color=#FFAA00>!registerclient</color> on Discord first.",
+          "discord_error_generic": "<color=#2121DB>DISCORD</color>: Something went wrong <color=#FF5555>(%s)</color>.",
+          "discord_card_recived": "<color=#2121DB>DISCORD</color>: Received inventory from <color=#2121DB>discord</color>!\nSynced <color=#FFD700>%s</color> cards!\n<color=#AAAAFF>If you don't see these cards, please refresh the current faction's deck builder by changing faction!</color>"
         },
         "card_info": {
           "strings": {
@@ -2826,13 +3030,13 @@
         },
         "potions": {
           "topic": {
-            "me": "\u003Ccolor=#7FAF45\u003EYou:\u003C/color\u003E",
-            "op": "\u003Ccolor=#B33A3A\u003EOpponent:\u003C/color\u003E"
+            "me": "<color=#7FAF45>You:</color>",
+            "op": "<color=#B33A3A>Opponent:</color>"
           },
-          "spypotion": "\u003Ccolor=#C46A2B\u003ESwallow potion\u003C/color\u003E is active for the next \u003Ccolor=#E6D8B5\u003E%s\u003C/color\u003E turns!",
-          "elfendonion": "\u003Ccolor=#A69A45\u003EElf and Onion Soup\u003C/color\u003E is active for the next \u003Ccolor=#E6D8B5\u003E%s\u003C/color\u003E turns!",
-          "grom": "\u003Ccolor=#3F6B32\u003EThunderbolt potion\u003C/color\u003E is active for the next \u003Ccolor=#E6D8B5\u003E%s\u003C/color\u003E turns!",
-          "AURORA_mothers_care": "\u003Ccolor=#EBE359\u003EMother's Care\u003C/color\u003E is active for the next \u003Ccolor=#E6D8B5\u003E%s\u003C/color\u003E turns!"
+          "spypotion": "<color=#C46A2B>Swallow potion</color> is active for the next <color=#E6D8B5>%s</color> turns!",
+          "elfendonion": "<color=#A69A45>Elf and Onion Soup</color> is active for the next <color=#E6D8B5>%s</color> turns!",
+          "grom": "<color=#3F6B32>Thunderbolt potion</color> is active for the next <color=#E6D8B5>%s</color> turns!",
+          "AURORA_mothers_care": "<color=#EBE359>Mother's Care</color> is active for the next <color=#E6D8B5>%s</color> turns!"
         },
         "ui_user_settings": {
           "menu.title": "Player Settings",
@@ -3682,7 +3886,7 @@
           "reinadld": "Reinald",
           "ivald": "Ivar Złe Oko",
           "motheraurora": "AURORA",
-          "TheWitchers": "W\u003Ccolor=#e91e23\u003E•\u003C/color\u003Ei\u003Ccolor=#02b2e7\u003E•\u003C/color\u003Ee\u003Ccolor=#fabc16\u003E•\u003C/color\u003Ed\u003Ccolor=#e91e23\u003E•\u003C/color\u003Eź\u003Ccolor=#02b2e7\u003E•\u003C/color\u003Em\u003Ccolor=#fabc16\u003E•\u003C/color\u003Ei\u003Ccolor=#e91e23\u003E•\u003C/color\u003En\u003Ccolor=#02b2e7\u003E•\u003C/color\u003Ei",
+          "TheWitchers": "W<color=#e91e23>•</color>i<color=#02b2e7>•</color>e<color=#fabc16>•</color>d<color=#e91e23>•</color>ź<color=#02b2e7>•</color>m<color=#fabc16>•</color>i<color=#e91e23>•</color>n<color=#02b2e7>•</color>i",
           "PanTwardowski": "Mistrz Twardowski",
           "wildhuntdog": "Ogar Dzikiego Gonu",
           "styleguide": "Days of Style Guide",
@@ -3907,14 +4111,14 @@
               "hold_progress": "Przeciwnik synchronizuje się z grą %x na %y, odczekaj %s sekund",
               "sync": "Przeciwnik synchronizuje się z grą, odczekaj %s sekund, i pomyśl o następnym ruchu",
               "end": "Możesz znów grać!",
-              "sidenotif": "\u003Ccolor=#41FA66\u003ESynchronizacja\u003C/color\u003E\u003Ccolor=#d5cfe3\u003E!\u003C/color\u003E\n\u003Ccolor=#41FA66\u003E%s\u003C/color\u003E \u003Ccolor=#d5cfe3\u003Esekund!\u003C/color\u003E"
+              "sidenotif": "<color=#41FA66>Synchronizacja</color><color=#d5cfe3>!</color>\n<color=#41FA66>%s</color> <color=#d5cfe3>sekund!</color>"
             },
-            "end_turn": "\u003Ccolor=#abebe2\u003E%s\u003C/color\u003E\u003Ccolor=#32a852\u003E tura dobiegła końca!\u003C/color\u003E",
+            "end_turn": "<color=#abebe2>%s</color><color=#32a852> tura dobiegła końca!</color>",
             "no_op_start": "Nie można rozpocząć gry: Brak drugiego Gracza",
             "me_ready": "Jesteś gotowy, poczekaj na drugiego gracza",
             "me_unready": "Jesteś teraz niegotowy",
-            "redraw": "\u003Ccolor=#d5cfe3\u003EPrzelosowałeś kartę \"\u003C/color\u003E\u003Ccolor=#fa4441\u003E%x\u003C/color\u003E\u003Ccolor=#d5cfe3\u003E\" na \"\u003C/color\u003E\u003Ccolor=#41fa66\u003E%y\u003C/color\u003E\u003Ccolor=#d5cfe3\u003E\"\u003C/color\u003E",
-            "bucket": "\u003Ccolor=#d5cfe3\u003ENowa karta wpadła do wiadra:\u003C/color\u003E \u003Ccolor=#41fa66\u003E%s\u003C/color\u003E",
+            "redraw": "<color=#d5cfe3>Przelosowałeś kartę \"</color><color=#fa4441>%x</color><color=#d5cfe3>\" na \"</color><color=#41fa66>%y</color><color=#d5cfe3>\"</color>",
+            "bucket": "<color=#d5cfe3>Nowa karta wpadła do wiadra:</color> <color=#41fa66>%s</color>",
             "queueCarousel_other": {
               "eredin1": "Wybierz kartę do wygnania (1/2)",
               "eredin2": "Wybierz kartę do wygnania (2/2)",
@@ -3998,10 +4202,10 @@
             "fogofwar": "Gęsta mgła opadła\nNikt nie może zobaczyć strony przeciwnika!"
           },
           "notif_side": {
-            "ts": "Podróżująca Dusza \"\u003Ccolor=#00ff00\u003E%s\u003C/color\u003E\" odwiedza teraz \u003Ccolor=#add8e6\u003EKrólestwo Nieba\u003C/color\u003E!\nWyruszy z powrotem w drogę dnia \u003Ccolor=#90D5FF\u003E\u003C$enddatelocal\u003E\u003C/color\u003E",
+            "ts": "Podróżująca Dusza \"<color=#00ff00>%s</color>\" odwiedza teraz <color=#add8e6>Królestwo Nieba</color>!\nWyruszy z powrotem w drogę dnia <color=#90D5FF><$enddatelocal></color>",
             "moon": {
-              "new": "Plansza jest spowita w ciemnościach!\nKsiężyc jest w \u003Ccolor=#DDE8EB\u003Enowiu\u003C/color\u003E!\nDo dnia \u003Ccolor=#90D5FF\u003E\u003C$enddatelocal\u003E\u003C/color\u003E przypada \u003Ccolor=#DDE8EB\u003Enów\u003C/color\u003E!\nKsiężyc zniknie \u003Ccolor=#90D5FF\u003E%s\u003C/color\u003E!",
-              "full": "Światło \u003Ccolor=#DDE8EB\u003EPełni\u003C/color\u003E rozświetla planszę!\nPełnia będzie na niebie aż do \u003Ccolor=#90D5FF\u003E\u003C$enddatelocal\u003E\u003C/color\u003E!\nKsiężyc będzie w \u003Ccolor=#DDE8EB\u003EPełni\u003C/color\u003E dnia \u003Ccolor=#90D5FF\u003E%s\u003C/color\u003E!"
+              "new": "Plansza jest spowita w ciemnościach!\nKsiężyc jest w <color=#DDE8EB>nowiu</color>!\nDo dnia <color=#90D5FF><$enddatelocal></color> przypada <color=#DDE8EB>nów</color>!\nKsiężyc zniknie <color=#90D5FF>%s</color>!",
+              "full": "Światło <color=#DDE8EB>Pełni</color> rozświetla planszę!\nPełnia będzie na niebie aż do <color=#90D5FF><$enddatelocal></color>!\nKsiężyc będzie w <color=#DDE8EB>Pełni</color> dnia <color=#90D5FF>%s</color>!"
             }
           },
           "mmenu": {
@@ -4158,23 +4362,23 @@
           }
         },
         "cardsoftheday": {
-          "topic": "\u003Ccolor=#96FF03\u003EDzisiejsze karty dnia!\u003C/color\u003E",
-          "for_each_card_line": "\u003Ccolor=#96FF03\u003E• \u003C/color\u003E\u003Ccolor=#94AB6F\u003E\"\u003C/color\u003E\u003Ccolor=#D7FAE9\u003E%s\u003C/color\u003E\u003Ccolor=#94AB6F\u003E\"\u003C/color\u003E",
-          "bottom": "\u003Ccolor=#96FF03\u003EWszystkie karty na tej liście zyskały dodatkową \u003C/color\u003E\u003Ccolor=#D7FAE9\u003E%s\u003C/color\u003E\u003Ccolor=#96FF03\u003E kopię do dobrania do talii!\u003C/color\u003E"
+          "topic": "<color=#96FF03>Dzisiejsze karty dnia!</color>",
+          "for_each_card_line": "<color=#96FF03>• </color><color=#94AB6F>\"</color><color=#D7FAE9>%s</color><color=#94AB6F>\"</color>",
+          "bottom": "<color=#96FF03>Wszystkie karty na tej liście zyskały dodatkową </color><color=#D7FAE9>%s</color><color=#96FF03> kopię do dobrania do talii!</color>"
         },
         "discord": {
           "op": "Twój przeciwnik",
-          "discord_registered": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Zarejestrowano sesję klienta: \u003Ccolor=#AAAAFF\u003E%s\u003C/color\u003E",
-          "discord_unregistered": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Wyrejestrowano klienta z Discorda.",
-          "discord_bet_placed_me": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Obstawiasz \u003Ccolor=#FFD700\u003E%s\u003C/color\u003E. Pula: \u003Ccolor=#FFD700\u003E%s\u003C/color\u003E",
-          "discord_bet_placed_op": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: %s obstawił \u003Ccolor=#FFD700\u003E%s\u003C/color\u003E. Pula: \u003Ccolor=#FFD700\u003E%s\u003C/color\u003E",
-          "discord_both_bet": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Obaj gracze obstawili! Pula: \u003Ccolor=#FFD700\u003E%s\u003C/color\u003E",
-          "discord_payout_win": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Wygrałeś zakład! \u003Ccolor=#55FF55\u003E+%s\u003C/color\u003E zostało dodane.",
-          "discord_payout_lose": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Przegrałeś zakład. \u003Ccolor=#FF5555\u003E-%s\u003C/color\u003E zostało odjęte.",
-          "discord_refund": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Zakład zwrócony: \u003Ccolor=#AAAAAA\u003E%s\u003C/color\u003E.",
-          "discord_error_not_registered": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Najpierw musisz użyć \u003Ccolor=#FFAA00\u003E!registerclient\u003C/color\u003E na Discordzie.",
-          "discord_error_generic": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Coś poszło nie tak \u003Ccolor=#FF5555\u003E(%s)\u003C/color\u003E.",
-          "discord_card_recived": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Otrzymano ekwipunek z \u003Ccolor=#2121DB\u003EDiscorda\u003C/color\u003E!\nZsynchronizowano \u003Ccolor=#FFD700\u003E%s\u003C/color\u003E kart!\n\u003Ccolor=#AAAAFF\u003EJeśli nie widzisz tych kart odśwież konstruktor talii poprzez zmianę frakcji!\u003C/color\u003E"
+          "discord_registered": "<color=#2121DB>DISCORD</color>: Zarejestrowano sesję klienta: <color=#AAAAFF>%s</color>",
+          "discord_unregistered": "<color=#2121DB>DISCORD</color>: Wyrejestrowano klienta z Discorda.",
+          "discord_bet_placed_me": "<color=#2121DB>DISCORD</color>: Obstawiasz <color=#FFD700>%s</color>. Pula: <color=#FFD700>%s</color>",
+          "discord_bet_placed_op": "<color=#2121DB>DISCORD</color>: %s obstawił <color=#FFD700>%s</color>. Pula: <color=#FFD700>%s</color>",
+          "discord_both_bet": "<color=#2121DB>DISCORD</color>: Obaj gracze obstawili! Pula: <color=#FFD700>%s</color>",
+          "discord_payout_win": "<color=#2121DB>DISCORD</color>: Wygrałeś zakład! <color=#55FF55>+%s</color> zostało dodane.",
+          "discord_payout_lose": "<color=#2121DB>DISCORD</color>: Przegrałeś zakład. <color=#FF5555>-%s</color> zostało odjęte.",
+          "discord_refund": "<color=#2121DB>DISCORD</color>: Zakład zwrócony: <color=#AAAAAA>%s</color>.",
+          "discord_error_not_registered": "<color=#2121DB>DISCORD</color>: Najpierw musisz użyć <color=#FFAA00>!registerclient</color> na Discordzie.",
+          "discord_error_generic": "<color=#2121DB>DISCORD</color>: Coś poszło nie tak <color=#FF5555>(%s)</color>.",
+          "discord_card_recived": "<color=#2121DB>DISCORD</color>: Otrzymano ekwipunek z <color=#2121DB>Discorda</color>!\nZsynchronizowano <color=#FFD700>%s</color> kart!\n<color=#AAAAFF>Jeśli nie widzisz tych kart odśwież konstruktor talii poprzez zmianę frakcji!</color>"
         },
         "card_info": {
           "strings": {
@@ -4393,13 +4597,13 @@
         },
         "potions": {
           "topic": {
-            "me": "\u003Ccolor=#7FAF45\u003ETy:\u003C/color\u003E",
-            "op": "\u003Ccolor=#B33A3A\u003EPrzeciwnik:\u003C/color\u003E"
+            "me": "<color=#7FAF45>Ty:</color>",
+            "op": "<color=#B33A3A>Przeciwnik:</color>"
           },
-          "spypotion": "\u003Ccolor=#C46A2B\u003EJaskółka\u003C/color\u003E jest aktywna przez następne \u003Ccolor=#E6D8B5\u003E%s\u003C/color\u003E tury!",
-          "elfendonion": "\u003Ccolor=#A69A45\u003EZupa z Elfa i Cebuli\u003C/color\u003E jest tutaj przez kolejne \u003Ccolor=#E6D8B5\u003E%s\u003C/color\u003E tury!",
-          "grom": "\u003Ccolor=#3F6B32\u003EGrom\u003C/color\u003E jest aktywny przez następne \u003Ccolor=#E6D8B5\u003E%s\u003C/color\u003E tury!",
-          "AURORA_mothers_care": "\u003Ccolor=#EBE359\u003EMatczyna Opieka\u003C/color\u003E jest aktywna przez następne \u003Ccolor=#E6D8B5\u003E%s\u003C/color\u003E tury!"
+          "spypotion": "<color=#C46A2B>Jaskółka</color> jest aktywna przez następne <color=#E6D8B5>%s</color> tury!",
+          "elfendonion": "<color=#A69A45>Zupa z Elfa i Cebuli</color> jest tutaj przez kolejne <color=#E6D8B5>%s</color> tury!",
+          "grom": "<color=#3F6B32>Grom</color> jest aktywny przez następne <color=#E6D8B5>%s</color> tury!",
+          "AURORA_mothers_care": "<color=#EBE359>Matczyna Opieka</color> jest aktywna przez następne <color=#E6D8B5>%s</color> tury!"
         },
         "ui_user_settings": {
           "menu.title": "Ustawienia Gracza",
@@ -5367,14 +5571,14 @@
               "hold_progress": "The opponent synchronizes with the game (%x/%y), wait %ss",
               "sync": "The opponent synchronizes with the game, wait %s seconds, and think about the next move",
               "end": "You can play now again",
-              "sidenotif": "\u003Ccolor=#41FA66\u003ESynchronization\u003C/color\u003E\u003Ccolor=#d5cfe3\u003E!\u003C/color\u003E\n\u003Ccolor=#41FA66\u003E%s\u003C/color\u003E \u003Ccolor=#d5cfe3\u003Eseconds!\u003C/color\u003E"
+              "sidenotif": "<color=#41FA66>Synchronization</color><color=#d5cfe3>!</color>\n<color=#41FA66>%s</color> <color=#d5cfe3>seconds!</color>"
             },
-            "end_turn": "\u003Ccolor=#32a852\u003EEnd of \u003C/color\u003E\u003Ccolor=#abebe2\u003E%s\u003C/color\u003E\u003Ccolor=#32a852\u003E turn\u003C/color\u003E",
+            "end_turn": "<color=#32a852>End of </color><color=#abebe2>%s</color><color=#32a852> turn</color>",
             "no_op_start": "Cannot start game: waiting for second player.",
             "me_ready": "You are ready, please wait for opponent!",
             "me_unready": "You are now UnReady",
-            "redraw": "\u003Ccolor=#d5cfe3\u003EYou redrawed card\u003C/color\u003E \u003Ccolor=#fa4441\u003E%x\u003C/color\u003E \u003Ccolor=#d5cfe3\u003Efor a\u003C/color\u003E \u003Ccolor=#41fa66\u003E%y\u003C/color\u003E",
-            "bucket": "\u003Ccolor=#d5cfe3\u003EA new card has been added to the bucket:\u003C/color\u003E \u003Ccolor=#41fa66\u003E%s\u003C/color\u003E",
+            "redraw": "<color=#d5cfe3>You redrawed card</color> <color=#fa4441>%x</color> <color=#d5cfe3>for a</color> <color=#41fa66>%y</color>",
+            "bucket": "<color=#d5cfe3>A new card has been added to the bucket:</color> <color=#41fa66>%s</color>",
             "queueCarousel_other": {
               "eredin1": "Choose card to banish (1/2)",
               "eredin2": "Choose card to banish (2/2)",
@@ -5446,10 +5650,10 @@
             "whiteflame2-me_syndicate": "You copied opponent leader ability!"
           },
           "notif_side": {
-            "ts": "Traveling Spirit \u003Ccolor=#00ff00\u003E%s\u003C/color\u003E now visits \u003Ccolor=#add8e6\u003ESky Kingdom\u003C/color\u003E\nUntil: \u003Ccolor=#90D5FF\u003E\u003C$enddatelocal\u003E\u003C/color\u003E",
+            "ts": "Traveling Spirit <color=#00ff00>%s</color> now visits <color=#add8e6>Sky Kingdom</color>\nUntil: <color=#90D5FF><$enddatelocal></color>",
             "moon": {
-              "new": "The game board is shrouded in darkness; no \u003Ccolor=#DDE8EB\u003EMoonlight\u003C/color\u003E is comes from the sky.\nUntil \u003Ccolor=#90D5FF\u003E\u003C$enddatelocal\u003E\u003C/color\u003E\n\u003Ccolor=#DDE8EB\u003ENew Moon\u003C/color\u003E happening at \u003Ccolor=#90D5FF\u003E%s\u003C/color\u003E",
-              "full": "The light of the \u003Ccolor=#DDE8EB\u003EFull Moon\u003C/color\u003E illuminates the boards.\nUntil \u003Ccolor=#90D5FF\u003E\u003C$enddatelocal\u003E\u003C/color\u003E\n\u003Ccolor=#DDE8EB\u003EFull Moon\u003C/color\u003E happening at \u003Ccolor=#90D5FF\u003E%s\u003C/color\u003E"
+              "new": "The game board is shrouded in darkness; no <color=#DDE8EB>Moonlight</color> is comes from the sky.\nUntil <color=#90D5FF><$enddatelocal></color>\n<color=#DDE8EB>New Moon</color> happening at <color=#90D5FF>%s</color>",
+              "full": "The light of the <color=#DDE8EB>Full Moon</color> illuminates the boards.\nUntil <color=#90D5FF><$enddatelocal></color>\n<color=#DDE8EB>Full Moon</color> happening at <color=#90D5FF>%s</color>"
             }
           },
           "mmenu": {
@@ -5599,23 +5803,23 @@
           }
         },
         "cardsoftheday": {
-          "topic": "\u003Ccolor=#96FF03\u003EToday daily boosted cards!\u003C/color\u003E",
-          "for_each_card_line": "\u003Ccolor=#96FF03\u003E• \u003C/color\u003E\u003Ccolor=#94AB6F\u003E\"\u003C/color\u003E\u003Ccolor=#D7FAE9\u003E%s\u003C/color\u003E\u003Ccolor=#94AB6F\u003E\"\u003C/color\u003E",
-          "bottom": "\u003Ccolor=#96FF03\u003EEach card on this list recive addtional \u003C/color\u003E\u003Ccolor=#D7FAE9\u003E%s\u003C/color\u003E\u003Ccolor=#96FF03\u003E amount!\u003C/color\u003E"
+          "topic": "<color=#96FF03>Today daily boosted cards!</color>",
+          "for_each_card_line": "<color=#96FF03>• </color><color=#94AB6F>\"</color><color=#D7FAE9>%s</color><color=#94AB6F>\"</color>",
+          "bottom": "<color=#96FF03>Each card on this list recive addtional </color><color=#D7FAE9>%s</color><color=#96FF03> amount!</color>"
         },
         "discord": {
           "op": "Your opponent",
-          "discord_registered": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Registered client session to: \u003Ccolor=#AAAAFF\u003E%s\u003C/color\u003E",
-          "discord_unregistered": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Client unregistered from Discord.",
-          "discord_bet_placed_me": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: You bet \u003Ccolor=#FFD700\u003E%s\u003C/color\u003E. Pot so far: \u003Ccolor=#FFD700\u003E%s\u003C/color\u003E",
-          "discord_bet_placed_op": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: %s bet \u003Ccolor=#FFD700\u003E%s\u003C/color\u003E. Pot so far: \u003Ccolor=#FFD700\u003E%s\u003C/color\u003E",
-          "discord_both_bet": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Both players have bet! Pot: \u003Ccolor=#FFD700\u003E%s\u003C/color\u003E",
-          "discord_payout_win": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: You won the bet! \u003Ccolor=#55FF55\u003E+%s\u003C/color\u003E credited.",
-          "discord_payout_lose": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: You lost the bet. \u003Ccolor=#FF5555\u003E-%s\u003C/color\u003E deducted.",
-          "discord_refund": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Bet refunded: \u003Ccolor=#AAAAAA\u003E%s\u003C/color\u003E.",
-          "discord_error_not_registered": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: You need to \u003Ccolor=#FFAA00\u003E!registerclient\u003C/color\u003E on Discord first.",
-          "discord_error_generic": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Something went wrong \u003Ccolor=#FF5555\u003E(%s)\u003C/color\u003E.",
-          "discord_card_recived": "\u003Ccolor=#2121DB\u003EDISCORD\u003C/color\u003E: Recived inventory from \u003Ccolor=#2121DB\u003Ediscord\u003C/color\u003E!\nSynced \u003Ccolor=#FFD700\u003E%s\u003C/color\u003E cards!\n\u003Ccolor=#AAAAFF\u003EIf you dont see these cards, please refresh current faction deck builder via changing faction!\u003C/color\u003E"
+          "discord_registered": "<color=#2121DB>DISCORD</color>: Registered client session to: <color=#AAAAFF>%s</color>",
+          "discord_unregistered": "<color=#2121DB>DISCORD</color>: Client unregistered from Discord.",
+          "discord_bet_placed_me": "<color=#2121DB>DISCORD</color>: You bet <color=#FFD700>%s</color>. Pot so far: <color=#FFD700>%s</color>",
+          "discord_bet_placed_op": "<color=#2121DB>DISCORD</color>: %s bet <color=#FFD700>%s</color>. Pot so far: <color=#FFD700>%s</color>",
+          "discord_both_bet": "<color=#2121DB>DISCORD</color>: Both players have bet! Pot: <color=#FFD700>%s</color>",
+          "discord_payout_win": "<color=#2121DB>DISCORD</color>: You won the bet! <color=#55FF55>+%s</color> credited.",
+          "discord_payout_lose": "<color=#2121DB>DISCORD</color>: You lost the bet. <color=#FF5555>-%s</color> deducted.",
+          "discord_refund": "<color=#2121DB>DISCORD</color>: Bet refunded: <color=#AAAAAA>%s</color>.",
+          "discord_error_not_registered": "<color=#2121DB>DISCORD</color>: You need to <color=#FFAA00>!registerclient</color> on Discord first.",
+          "discord_error_generic": "<color=#2121DB>DISCORD</color>: Something went wrong <color=#FF5555>(%s)</color>.",
+          "discord_card_recived": "<color=#2121DB>DISCORD</color>: Recived inventory from <color=#2121DB>discord</color>!\nSynced <color=#FFD700>%s</color> cards!\n<color=#AAAAFF>If you dont see these cards, please refresh current faction deck builder via changing faction!</color>"
         },
         "card_info": {
           "strings": {
@@ -5741,13 +5945,13 @@
         },
         "potions": {
           "topic": {
-            "me": "\u003Ccolor=#7FAF45\u003EYou:\u003C/color\u003E",
-            "op": "\u003Ccolor=#B33A3A\u003EOpponent:\u003C/color\u003E"
+            "me": "<color=#7FAF45>You:</color>",
+            "op": "<color=#B33A3A>Opponent:</color>"
           },
-          "spypotion": "\u003Ccolor=#C46A2B\u003ESwallow potion\u003C/color\u003E is active for next \u003Ccolor=#E6D8B5\u003E%s\u003C/color\u003E turns!",
-          "elfendonion": "\u003Ccolor=#A69A45\u003EElf and Onion soup\u003C/color\u003E is here for next \u003Ccolor=#E6D8B5\u003E%s\u003C/color\u003E turns!",
-          "grom": "\u003Ccolor=#3F6B32\u003EThunderbolt potion\u003C/color\u003E active for next \u003Ccolor=#E6D8B5\u003E%s\u003C/color\u003E turns!",
-          "AURORA_mothers_care": "\u003Ccolor=#EBE359\u003EMother's Care/color\u003E is for next \u003Ccolor=#E6D8B5\u003E%s\u003C/color\u003E turns!"
+          "spypotion": "<color=#C46A2B>Swallow potion</color> is active for next <color=#E6D8B5>%s</color> turns!",
+          "elfendonion": "<color=#A69A45>Elf and Onion soup</color> is here for next <color=#E6D8B5>%s</color> turns!",
+          "grom": "<color=#3F6B32>Thunderbolt potion</color> active for next <color=#E6D8B5>%s</color> turns!",
+          "AURORA_mothers_care": "<color=#EBE359>Mother's Care/color> is for next <color=#E6D8B5>%s</color> turns!"
         },
         "ui_user_settings": {
           "menu.title": "Player Settings",
@@ -9185,7 +9389,7 @@
         "count": "1"
       },
       {
-        "name": "W\u003Ccolor=#e91e23\u003E•\u003C/color\u003Ei\u003Ccolor=#02b2e7\u003E•\u003C/color\u003Et\u003Ccolor=#fabc16\u003E•\u003C/color\u003Ec\u003Ccolor=#e91e23\u003E•\u003C/color\u003Eh\u003Ccolor=#02b2e7\u003E•\u003C/color\u003Ee\u003Ccolor=#fabc16\u003E•\u003C/color\u003Er\u003Ccolor=#e91e23\u003E•\u003C/color\u003Es",
+        "name": "W<color=#e91e23>•</color>i<color=#02b2e7>•</color>t<color=#fabc16>•</color>c<color=#e91e23>•</color>h<color=#02b2e7>•</color>e<color=#fabc16>•</color>r<color=#e91e23>•</color>s",
         "id": "7006",
         "deck": "witchersforces",
         "row": "close",
@@ -9676,9 +9880,9 @@
         "description": ""
       }
     },
-    "audio_yt_vid_soundtrack": "M0sflDPa9zY",
+    "audio_yt_vid_soundtrack": "UI3EdZNHB78",
     "audio_yt_vid_soundtrack_volume": 90,
-    "tavern_yt_vid": "yu197hlNWK0",
+    "tavern_yt_vid": "8o-JI8VRyKo",
     "tavern_yt_volume": 90
   },
   "texture_pack_url": null

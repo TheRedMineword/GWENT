@@ -252,6 +252,48 @@ function customSwitch() {
     IsNowCustom = true;
   }
 }
+function DEBUG_customserverjson() {
+  const def = structuredClone(ThisDef);
+
+  def.env_vars.STRNG = STRNG_base;
+  def.env_vars.card_dict = card_dict_base;
+  def.env_vars.factions = factions_base;
+  def.env_vars.ability_dict = ability_dict_base;
+
+  def.texture_pack_url = null;
+
+  def.env_vars.audio_yt_vid_soundtrack = ArrayPickObjectForDay(
+    pick_array.game,
+  ).id;
+
+  def.env_vars.audio_yt_vid_soundtrack_volume = ArrayPickObjectForDay(
+    pick_array.game,
+  ).vol;
+
+  def.env_vars.tavern_yt_vid = ArrayPickObjectForDay(pick_array.lobby).id;
+
+  def.env_vars.tavern_yt_volume = ArrayPickObjectForDay(pick_array.lobby).vol;
+
+  const json = JSON.stringify(def, null, 2);
+
+  const blob = new Blob([json], {
+    type: "application/json;charset=utf-8",
+  });
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+
+  a.href = url;
+  a.download = "custom_server_debug.json";
+
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  console.log("DEBUG CUSTOM SERVER JSON DOWNLOADED", def);
+}
 async function reset_custom() {
   console.log("CUSTOM POWER DOWN", IsNowCustom);
 
