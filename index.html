@@ -6,6 +6,7 @@
 	<title>Gwent - Multiplayer</title>
 	<link rel="icon" href="https://theredmineword.github.io/GWENT/favicon.ico">
 	<meta charset="utf-8" />
+	<meta name="gwent-html-version" content="1">
 	<meta name="author" content="Arun Sundaram, Leo-Felde, DrMineword" />
 	<meta name="description" content="Play the Gwent minigame from The Witcher 3 against your friends in your browser!
 With new cards and factions!" />
@@ -140,6 +141,17 @@ With new cards and factions!" />
 
 <div id="stage">
 <main style="display:none">
+
+	<div id="infinite-bar" hidden>
+		<i class="shield"></i><b class="wins">0</b>
+		<div class="track"><div class="fill"></div></div>
+		<b class="wins">0</b><i class="shield"></i>
+	</div>
+
+	<div id="infinite-controls" class="allow-click" hidden>
+		<div id="infinite-hud"></div>
+		<button id="infinite-end" type="button"></button>
+	</div>
 
 	<section id="click-background" class="noclick"></section>
 

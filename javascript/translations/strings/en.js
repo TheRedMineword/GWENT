@@ -782,6 +782,13 @@ styleguide: "Days of Style Guide", // Don't translate this
         "custom!fireworks_master": "Beauclair — Happy New Year!",
   },
   ui: {
+    infinite_duel: {
+      off: "∞ Infinite Gwent: off",
+      asked: "∞ Waiting for opponent to agree",
+      offered: "∞ Opponent wants Infinite - agree?",
+      agreed: "∞ Infinite Gwent agreed",
+      tooltip: "Opponent proposes Infinite Gwent. Open the menu to agree.",
+    },
     replay: {
       "back": "Back",
       "charge": "Charge",
@@ -903,6 +910,16 @@ styleguide: "Days of Style Guide", // Don't translate this
       }
     },
     elem: {
+      infinite: {
+        end: "End game",
+        cancel: "Cancel end request",
+        agree: "Opponent wants to end - agree?",
+        waiting: "Waiting for opponent...",
+        round: "Round %s",
+        round_of: "Round %s/%m",
+        your_turns: "Your turns: %s",
+        op_turns: "Opponent: %s",
+      },
       iceshock: "Pick a card to target",
       "initial_redraw": {
         "txt": "Choose up to %s cards to redraw.",

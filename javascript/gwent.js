@@ -286,6 +286,11 @@ document.getElementById("join-game").onclick = async () => {
 };
 
 const readyButtonElem = document.getElementById("session-start-control");
+const isReadyLocked = () => gameInProgress || (amReady && opponentReady);
+setInterval(() => {
+  const btn = document.getElementById("session-start-control");
+  if (btn) btn.disabled = isReadyLocked();
+}, 200);
 const opponentReadyElem = document.getElementById("opponent-ready");
 const isOpponentReadyElem = document.getElementById("opponent-ready");
 const passButton = document.getElementById("pass-button");
@@ -1278,6 +1283,7 @@ socket.onmessage = async (event) => {
 
     // Opponent is ready. If you are ready begin the game immediately
     case "ready":
+      window.InfiniteDuel?.receive(data.infinite);
       SecretSanta.opAgreed = data.events?.secret_santa === true;
       SecretSanta.inbox = null;
       showTooltip(getUiStrng("op_ready"));
@@ -5252,13 +5258,15 @@ class Game {
     this.roundHistory.push(verdict);
     this.roundHistoryResults.push(verdict2);
 
+    // break crystals right away, before the (slower) round-end effects
+    player_me.endRound(dif > 0);
+    player_op.endRound(dif < 0);
+
     await this.runEffects(this.roundEnd);
 
     board.row.forEach((row) => row.clear());
     weather.clearWeather();
 
-    player_me.endRound(dif > 0);
-    player_op.endRound(dif < 0);
     if (nilfgaardWin === "no") {
       if (dif > 0)
         await ui.notification("win-round", ui_display_times.round_end_result);
@@ -9604,7 +9612,7 @@ class DeckMaker {
 
   // Verifies current deck, creates the players and their decks, then starts a new game
   async startNewGame() {
-    if (this.shuffling) return;
+    if (this.shuffling || isReadyLocked()) return;
     if (!twoPlayersConnected) {
       console.warn("Cannot start game: waiting for second player.");
       showTooltip(getUiStrng("no_op_start"));
@@ -9726,6 +9734,7 @@ class DeckMaker {
         deck: me_deck,
         _d: debug,
         events: { secret_santa: SecretSanta.meAgreed },
+        infinite: window.InfiniteDuel?.send() ?? false,
       }),
     );
     amReady = true;

@@ -877,6 +877,13 @@ styleguide: "Days of Style Guide",
         "custom!fireworks_master": "Beauclair — Szczęśliwego Nowego Roku!",
   },
   ui: {
+    infinite_duel: {
+      off: "∞ Nieskonczony Gwint: off",
+      asked: "∞ Czekanie na przeciwnika",
+      offered: "∞ Przeciwnik pragnie Nieskończnoności - zaakceptować?",
+      agreed: "∞ Zaakceptowano Nieskończony Gwint",
+      tooltip: "Przeciwnik proponuje Nieskończnogo Gwinta! Zajrzyj do menu, aby zaakceptować",
+    },
     replay: {
       "back": "Wstecz",
       "charge": "Ładunek",
@@ -998,6 +1005,16 @@ styleguide: "Days of Style Guide",
       }
     },
     elem: {
+      infinite: {
+        end: "Zakończ grę",
+        cancel: "Anuluj rządanie",
+        agree: "Przeciwnik chce zakończyć grę - zaakceptować?",
+        waiting: "Czekanie na przeciwnika...",
+        round: "Runda %s",
+        round_of: "Runda %s/%m",
+        your_turns: "Twoje tury: %s",
+        op_turns: "Tury przeciwnika: %s",
+      },
       iceshock: "Wybierz kartę",
       initial_redraw: {
         "txt": "Wybierz do %s kart do przelosowania.",

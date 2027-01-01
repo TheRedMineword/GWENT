@@ -98,7 +98,11 @@ var factions = {
     name: "Skellige",
     factionAbility: (player) =>
       game.roundStart.push(async () => {
-        if (game.roundCount != 3) return false;
+        // normal: round 3 and later; infinite: rounds 3, 6, 9, ...
+        const due = INFINITE.enabled
+          ? game.roundCount % 3 === 0
+          : game.roundCount >= 3;
+        if (!due) return false;
 
         await ui.notification(
           "skellige-" + player.tag,
@@ -173,7 +177,7 @@ var factions = {
 
         await Promise.all(chosen.map((c) => board.toRow(c, player.grave)));
 
-        return true;
+        return false; // stays active for later rounds
       }),
 
     description:

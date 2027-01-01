@@ -824,7 +824,28 @@ async function loadScript2(src) {
 }
 let the_image_json = {};
 const expected_webscoket_communication_version = 8;
+const expected_html_version = "1";
+
+function htmlVersionMatches() {
+  const found = document.querySelector(
+    'meta[name="gwent-html-version"]',
+  )?.content;
+  if (found === expected_html_version) return true;
+  const box = document.createElement("div");
+  box.style.cssText =
+    "position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;" +
+    "justify-content:center;padding:2em;text-align:center;white-space:pre-line;" +
+    "background:#17130e;color:#f4e7c3;font:18px Georgia,serif";
+  box.textContent =
+    "The game page is out of date.\n" +
+    `index.html version: ${found ?? "none"}, expected: ${expected_html_version}\n` +
+    "Reload the page without cache (Ctrl+F5).";
+  document.body.appendChild(box);
+  return false;
+}
+
 (() => {
+  if (!htmlVersionMatches()) return;
   loadingscreenupdate("Starting clock synchronization");
   let useSecureClock = false;
   let serverTimestamp = 0;
@@ -875,6 +896,10 @@ const expected_webscoket_communication_version = 8;
     "javascript/faction_ability_counter.js",
     "javascript/connect_to_custom_server.js",
     "javascript/screenshots.js",
+    "javascript/inifite.js",
+    "javascript/infinitecoinfx.js",
+    "javascript/infiniteready.js",
+    "javascript/infiniteduel.js",
   ];
   window.Clock = {
     now() {

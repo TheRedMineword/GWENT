@@ -1961,8 +1961,8 @@ var ability_dict = {
       // Stop if hand already big enough
       if (player.hand.cards.length >= nilfard_drawmaster.handshort) return;
 
-      let grave = player_me.grave;
-      let deck = player_me.deck;
+      let grave = player.grave;
+      let deck = player.deck;
 
       console.log("grave and deck", grave, deck);
 

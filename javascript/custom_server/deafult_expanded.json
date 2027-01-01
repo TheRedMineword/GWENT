@@ -1672,6 +1672,19 @@
         20000
       ]
     },
+    "INFINITE": {
+      "enabled": false,
+      "min_hand": 3,
+      "bonus_every_rounds": 1,
+      "bonus_every_turns": 0,
+      "bonus_mode": "fill",
+      "bonus_amount": 10,
+      "grave_clear_rounds": 3,
+      "turns_per_round": 10,
+      "count_last_round": true,
+      "max_rounds": 0,
+      "leader_cooldown_turns": 13
+    },
     "always_full_timer_in_patchnotes": true,
     "STRNG": {
       "failure": {
@@ -2394,6 +2407,13 @@
           "custom!fireworks_master": "Beauclair — Happy New Year!"
         },
         "ui": {
+          "infinite_duel": {
+            "off": "∞ Infinite Gwent: off",
+            "asked": "∞ Waiting for opponent to agree",
+            "offered": "∞ Opponent wants Infinite - agree?",
+            "agreed": "∞ Infinite Gwent agreed",
+            "tooltip": "Opponent proposes Infinite Gwent. Open the menu to agree."
+          },
           "replay": {
             "back": "Back",
             "charge": "Charge",
@@ -2515,6 +2535,16 @@
             }
           },
           "elem": {
+            "infinite": {
+              "end": "End game",
+              "cancel": "Cancel end request",
+              "agree": "Opponent wants to end - agree?",
+              "waiting": "Waiting for opponent...",
+              "round": "Round %s",
+              "round_of": "Round %s/%m",
+              "your_turns": "Your turns: %s",
+              "op_turns": "Opponent: %s"
+            },
             "iceshock": "Pick a card to target",
             "initial_redraw": {
               "txt": "Choose up to %s cards to redraw.",
@@ -3894,6 +3924,13 @@
           "custom!fireworks_master": "Beauclair — Szczęśliwego Nowego Roku!"
         },
         "ui": {
+          "infinite_duel": {
+            "off": "∞ Nieskonczony Gwint: off",
+            "asked": "∞ Czekanie na przeciwnika",
+            "offered": "∞ Przeciwnik pragnie Nieskończnoności - zaakceptować?",
+            "agreed": "∞ Zaakceptowano Nieskończony Gwint",
+            "tooltip": "Przeciwnik proponuje Nieskończnogo Gwinta! Zajrzyj do menu, aby zaakceptować"
+          },
           "replay": {
             "back": "Wstecz",
             "charge": "Ładunek",
@@ -4015,6 +4052,16 @@
             }
           },
           "elem": {
+            "infinite": {
+              "end": "Zakończ grę",
+              "cancel": "Anuluj rządanie",
+              "agree": "Przeciwnik chce zakończyć grę - zaakceptować?",
+              "waiting": "Czekanie na przeciwnika...",
+              "round": "Runda %s",
+              "round_of": "Runda %s/%m",
+              "your_turns": "Twoje tury: %s",
+              "op_turns": "Tury przeciwnika: %s"
+            },
             "iceshock": "Wybierz kartę",
             "initial_redraw": {
               "txt": "Wybierz do %s kart do przelosowania.",
@@ -9509,7 +9556,7 @@
       },
       "skellige": {
         "name": "Skellige",
-        "description": "The strongest 2 cards from the graveyard are placed on the battlefield at the start of the third round. Revived cards lose most abilities."
+        "description": "The strongest 2 cards from the graveyard are placed on the battlefield at the start of every round from the third (Infinite mode: every third round). Revived cards lose most abilities."
       },
       "syndicate": {
         "name": "Syndicate",

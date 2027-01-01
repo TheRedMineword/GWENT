@@ -1853,6 +1853,20 @@ function isSecretSantaActive(now = new Date()) {
     : today >= from || today <= to;
 }
 
+let INFINITE = {
+  enabled: false,
+  min_hand: 3, // draw up to this many after any turn (0 = off)
+  bonus_every_rounds: 1, // bonus every N rounds (0 = off)
+  bonus_every_turns: 0, // optional: also every N turns, both players counted (0 = off)
+  bonus_mode: "fill", // "add" = get bonus_amount cards, "fill" = draw up to bonus_amount
+  bonus_amount: 10,
+  grave_clear_rounds: 3, // empty both graves every N rounds (0 = off)
+  turns_per_round: 10, // each player gets N turns per round, then is passed (0 = off)
+  count_last_round: true, // agreed end scores the unfinished round (a draw never counts)
+  max_rounds: 0, // optional: game ends after N rounds, most round wins (0 = off)
+  leader_cooldown_turns: 13, // used leader is ready again N own turns later (0 = once only)
+};
+
 let ThisDef = {
   name: "Default Config",
 
@@ -1972,6 +1986,7 @@ let ThisDef = {
     coin_cnfg: deepClone(coin_cnfg),
     fog_of_war_conf: deepClone(fog_of_war_conf),
     THEME_FIREWORKS_GAP: deepClone(THEME_FIREWORKS_GAP),
+    INFINITE: deepClone(INFINITE),
   },
 };
 

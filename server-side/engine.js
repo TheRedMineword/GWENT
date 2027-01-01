@@ -155,7 +155,7 @@ const CLIENT_RELAY_TYPES = new Set([
   "surrenderRequest", "surrenderResponse",
   "medicDraw", "medicrevivedata", "weatherDraw",
   "addCardHand", "removeCardHand", "containerClosed",
-  "SpecialAbility", "bucket_this", "scoiataelStart",
+  "SpecialAbility", "bucket_this", "scoiataelStart", "infinite_end",
   "leaveSession", "op_error", "op_error_state", "op_scan", "op_scan_state"
 ]);
 // types that carry identity; in a duel the identity comes from the server only

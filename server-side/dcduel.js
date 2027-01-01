@@ -73,6 +73,38 @@ function toBool(v) {
   return null;
 }
 
+const INFINITE_NUMBERS = [
+  'min_hand', 'bonus_every_rounds', 'bonus_every_turns', 'bonus_amount',
+  'grave_clear_rounds', 'turns_per_round', 'max_rounds', 'leader_cooldown_turns',
+];
+
+function parseJson(v) {
+  if (typeof v !== 'string') return v;
+  try { return JSON.parse(v); } catch (e) { return undefined; }
+}
+
+const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+function parseInfinite(raw) {
+  if (raw == null || raw === '') return { value: null };
+  const flag = toBool(raw);
+  if (flag !== null) return { value: flag ? { enabled: true } : null };
+  const conf = parseJson(raw);
+  if (!isObject(conf)) return { error: 'infinite must be true, false or a JSON object' };
+
+  const out = {};
+  for (const [key, value] of Object.entries(conf)) {
+    const ok = INFINITE_NUMBERS.includes(key)
+      ? Number.isInteger(value) && value >= 0 && value <= 1000
+      : key === 'bonus_mode'
+        ? value === 'add' || value === 'fill'
+        : key === 'count_last_round' && typeof value === 'boolean';
+    if (!ok) return { error: 'bad infinite value: ' + key.slice(0, 40) };
+    out[key] = value;
+  }
+  return { value: { ...out, enabled: true } };
+}
+
 // ---------------------------------------------------------------------------
 // Auto-registration (client <-> discord) is decided PER USER.
 //
@@ -172,6 +204,7 @@ function publicView(d) {
     state: d.result ? 'finished' : d.state,
     expiresAt: d.expiresAt,
     result: d.result,
+    infinite: d.infinite,
     sessionId: undefined, // never leak
     players: d.players.map((p, i) => ({
       slot: i + 1, discordId: p.discordId, host: i === d.hostSlot, claimed: p.claimed, autoRegister: p.autoRegister,
@@ -192,6 +225,7 @@ function finish(d, status, winnerSlot, reason, opts) {
   clearTimeout(d.timer);
   clearTimeout(d.graceTimer);
   d.state = 'finished';
+  if (!['win', 'draw', 'disputed'].includes(status)) d.infinite = null;
   d.result = {
     status,
     reason: reason || null,
@@ -322,8 +356,12 @@ router.post('/create', (req, res) => {
   }
   dur = Math.min(MAX_DURATION_S, Math.max(MIN_DURATION_S, Math.floor(dur)));
 
+  const infinite = parseInfinite(src.infinite);
+  if (infinite.error) return res.status(400).json({ ok: false, error: infinite.error });
+
   const now = Date.now();
   const d = {
+    infinite: infinite.value,
     id: crypto.randomBytes(6).toString('hex'),
     state: 'pending',
     hostSlot,
@@ -355,7 +393,7 @@ router.post('/create', (req, res) => {
   d.timer = setTimeout(() => expire(d), dur * 1000);
   d.timer.unref?.();
 
-  const out = { ok: true, duel: d.id, expiresAt: d.expiresAt, durationS: dur };
+  const out = { ok: true, duel: d.id, expiresAt: d.expiresAt, durationS: dur, infinite: d.infinite };
   d.players.forEach((p, i) => {
     const o = d.players[1 - i];
     const payload = {
@@ -483,6 +521,7 @@ function onClaim(ws, data) {
     msLeft: Math.max(0, d.expiresAt - Date.now()),
     me: { name: p.name, icon: p.icon },
     op: { name: o.name, icon: o.icon },
+    infinite: d.infinite,
   });
 
   logEv(d, t.slot === d.hostSlot ? 'host_connected' : 'guest_connected');
@@ -573,6 +612,7 @@ function resolveReports(d) {
 // player cancelled / left / disconnected while in a duel
 function onGone(ws) {
   const d = ws && ws.duelId && duels.get(ws.duelId);
+  if (d) d.infinite = null; // a player left: the duel's infinite config is gone
   if (!d || d.result) { if (ws) { ws.duelId = null; ws.duelSlot = null; } return; } // drop a kept link
   if (Object.keys(d.reports).length) return resolveReports(d); // game already reported
   finish(d, 'abandoned', null, 'player_left');

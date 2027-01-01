@@ -2941,3 +2941,81 @@ button.santa-card:hover { border-color: #6f583080; }
 }
 /* keep the multiplayer menu button usable above the Santa overlay */
 body:has(.santa-overlay) #top-menu-btn { z-index: 9001; }
+/* Infinite mode: end-game button and round counter */
+#infinite-controls {
+	position: absolute;
+	left: .3vw;
+	top: 47.6%; /* middle of the weather box */
+	transform: translateY(-50%);
+	width: 6.8vw; /* the free strip between screen edge and weather box */
+	z-index: 1900;
+	display: flex;
+	flex-direction: column;
+	gap: .4vw;
+	text-align: center;
+}
+
+#infinite-controls[hidden] {
+	display: none;
+}
+
+#infinite-end {
+	padding: .4em .3em;
+	font: inherit;
+	font-size: clamp(11px, .85vw, 18px);
+	color: #f0d28c;
+	background: #0f0f0f;
+	border: 2px solid #cf8e09;
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+#infinite-end:disabled {
+	opacity: .5;
+	cursor: wait;
+}
+
+#infinite-hud {
+	white-space: pre-line;
+	font-size: clamp(11px, .85vw, 18px);
+	font-weight: bold;
+	line-height: 1.4;
+	color: #fff;
+	background: #000d;
+	border: 2px solid #cf8e09;
+	border-radius: 6px;
+	padding: .3em;
+}
+#infinite-hud:empty { display: none; }
+
+/* Infinite mode: score bar, flying crystal, READY button */
+#infinite-bar {
+	position: absolute;
+	top: .3%;
+	left: 35%;
+	width: 30%;
+	z-index: 5;
+	display: flex;
+	align-items: center;
+	gap: .5vw;
+	color: #fff;
+	font-size: 1.1vw;
+	text-shadow: 0 0 4px #000;
+	pointer-events: none;
+}
+#infinite-bar[hidden] { display: none; }
+#infinite-bar .shield { width: 2.2vw; height: 2.2vw; background: center / contain no-repeat; }
+#infinite-bar .track { flex: 1; height: .8vw; background: #b8302a; border: 2px solid #cf8e09; border-radius: 1vw; overflow: hidden; }
+#infinite-bar .fill { width: 50%; height: 100%; background: #2a6fd0; transition: width 1s ease; }
+.infinite-crystal { position: fixed; left: 50%; top: 50%; width: 3vw; height: 3vw; z-index: 1800; background: center / contain no-repeat; pointer-events: none; filter: drop-shadow(0 0 1vw #ffd45e); }
+body.infinite-mode .gem { visibility: hidden; }
+#session-start-control.infinite-glow { border-color: #9a7bff; animation: infinite-glow 1.6s ease-in-out infinite; }
+@keyframes infinite-glow {
+	0%, 100% { box-shadow: 0 0 .6vw #3d6bff; }
+	50% { box-shadow: 0 0 2vw #a64dff, 0 0 .8vw #3d6bff inset; filter: brightness(1.3); }
+}
+
+#session-start-control:disabled {
+	pointer-events: none;
+	cursor: default;
+}

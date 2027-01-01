@@ -294,9 +294,17 @@
           null,
         ),
       hp: get(() => p.health, 0),
+      ...(get(() => INFINITE.enabled, false)
+        ? {
+            won: get(
+              () => game.roundHistory.filter((x) => x.winner === p).length,
+              0,
+            ),
+          }
+        : {}),
       total: get(() => p.total, 0),
       passed: !!get(() => p.passed),
-      deck: get(() => p.deck.cards.length, 0),
+      deck: get(() => p.deck.cards.filter((c) => !c._infiniteCopy).length, 0),
       grave: get(() => p.grave.cards.length, 0),
       graveCards: get(() => cards(p.grave.cards), []),
       leader: get(() => card(p.leader)),
@@ -592,6 +600,8 @@
       info: {},
       events: [],
       result: null,
+      infinite: get(() => INFINITE.enabled === true, false),
+      roundTimes: [],
     };
     lastState = "";
     watcher?.disconnect();
@@ -634,10 +644,15 @@
       end: Date.now(),
       ms: Date.now() - rec.start,
       reason,
-      score: get(
-        () => `${2 - player_op.health} : ${2 - player_me.health}`,
-        "?",
-      ),
+      infinite: rec.infinite,
+      score: get(() => {
+        if (rec.infinite) {
+          const won = (p) =>
+            game.roundHistory.filter((x) => x.winner === p).length;
+          return `${won(player_me)} : ${won(player_op)}`;
+        }
+        return `${2 - player_op.health} : ${2 - player_me.health}`;
+      }, "?"),
       server: rec.server,
       players: get(
         () => [pName("me", player_me.name), pName("op", player_op.name)],
@@ -652,6 +667,22 @@
     tick();
     const meta = metaFor(reason);
     rec.meta = meta;
+    if (rec.infinite)
+      rec.rounds = get(
+        () =>
+          game.roundHistory.map((x, i) => ({
+            t: rec.roundTimes[i] ?? meta.ms,
+            me: x.score_me,
+            op: x.score_op,
+            winner:
+              x.winner === player_me
+                ? "me"
+                : x.winner === player_op
+                  ? "op"
+                  : "draw",
+          })),
+        undefined,
+      );
     watcher?.disconnect();
     notifWatcher?.disconnect();
     const r = rec;
@@ -845,6 +876,7 @@
       : n === "NotNamedPlayer-Opponent"
         ? get(() => getTranslation("ui.elem.definesJS.players.op"), "Opponent")
         : n;
+  const isInfinite = (m) => m?.infinite ?? m?.mode === "infinite";
   function report(r, assetCount, full) {
     const states = r.events.filter((e) => e.k === "state");
     const kinds = {};
@@ -853,30 +885,56 @@
     const peak = { me: 0, op: 0 };
     let passes = { me: 0, op: 0 },
       prev = null;
+    const infinite = isInfinite(r.meta);
+    const addRound = (t, me, op, winner) =>
+      rounds.push({
+        n: rounds.length + 1,
+        t,
+        me,
+        op,
+        winner,
+        winnerName:
+          winner === "draw"
+            ? "Draw"
+            : pnGame(r.meta?.players?.[winner === "me" ? 0 : 1] ?? ""),
+      });
     for (const { t, s } of states) {
       for (const side of ["me", "op"]) {
         peak[side] = Math.max(peak[side], s[side]?.total || 0);
         if (prev && s[side].passed && !prev[side].passed) passes[side]++;
       }
-      if (prev) {
+      if (prev && !infinite) {
         const lostMe = s.me.hp < prev.me.hp,
           lostOp = s.op.hp < prev.op.hp;
         if (lostMe || lostOp)
-          rounds.push({
-            n: rounds.length + 1,
+          addRound(
             t,
-            me: prev.me.total,
-            op: prev.op.total,
-            winner: lostMe && lostOp ? "draw" : lostMe ? "op" : "me",
-            winnerName:
-              lostMe && lostOp
-                ? "Draw"
-                : pnGame(r.meta?.players?.[lostMe ? 1 : 0] ?? ""),
-          });
+            prev.me.total,
+            prev.op.total,
+            lostMe && lostOp ? "draw" : lostMe ? "op" : "me",
+          );
       }
       prev = s;
     }
     const last = prev;
+    if (infinite && r.rounds)
+      for (const x of r.rounds) addRound(x.t, x.me, x.op, x.winner);
+    else if (infinite) {
+      const winners = {
+        "win-round": "me",
+        "lose-round": "op",
+        "draw-round": "draw",
+      };
+      let totals = [0, 0];
+      for (const e of r.events) {
+        if (e.k === "state" && (e.s.me.total || e.s.op.total))
+          totals = [e.s.me.total, e.s.op.total];
+        else if (e.k === "notif" && winners[e.name]) {
+          addRound(e.t, ...totals, winners[e.name]);
+          totals = [0, 0];
+        }
+      }
+    }
     const urlOf = (k) => {
       const u = Object.entries(r.keys || {}).find(([, x]) => x === k)?.[0];
       return u && !isLocal(u) ? u : null;
@@ -1122,7 +1180,7 @@
       [
         (r.meta?.players || []).map(pnGame).join(" vs "),
         r.meta?.score,
-        "Gwent replay",
+        isInfinite(r.meta) ? "Infinite Gwent replay" : "Gwent replay",
       ]
         .filter(Boolean)
         .join(" · "),
@@ -1387,6 +1445,38 @@
         ).onfinish = () => t.remove();
       }
     }
+    function scoreBar(me, op) {
+      if (me.won === undefined || op.won === undefined) return [];
+      const part = (css, text) => {
+        const d = el("t", text);
+        d.style.cssText = css;
+        return d;
+      };
+      const shield = (p) =>
+        part(
+          `flex:none;width:2.2cqw;height:2.2cqw;background:${img(p.shield)} center/contain no-repeat`,
+        );
+      const total = me.won + op.won;
+      const track = part(
+        "flex:1;height:.8cqw;background:#b8302a;border:.15cqw solid #cf8e09;border-radius:1cqw;overflow:hidden",
+      );
+      track.append(
+        part(
+          `height:100%;background:#2a6fd0;width:${total ? (100 * me.won) / total : 50}%`,
+        ),
+      );
+      const bar = box(
+        "ib",
+        [35, 0.3, 30, 4],
+        shield(me),
+        part("font-size:1.1cqw", String(me.won)),
+        track,
+        part("font-size:1.1cqw", String(op.won)),
+        shield(op),
+      );
+      bar.style.cssText += ";display:flex;align-items:center;gap:.5cqw;z-index:5";
+      return [bar];
+    }
     function side(p, me, fogged) {
       const f = box("pfp", [6.66, me ? 62.89 : 25.58, 5.14, 10]);
       f.style.backgroundImage = img(p.pfp);
@@ -1408,8 +1498,7 @@
           "hand",
           [12.49, me ? 62.74 : 32.57, 9.6, 3.87],
           el("t", `${T("hand")}: ${me ? p.hand.length : p.hand}`),
-          gem(1),
-          gem(0),
+          ...(p.won === undefined ? [gem(1), gem(0)] : []),
         ),
         box(
           "score",
@@ -1616,6 +1705,7 @@
         ...side(s.op, false, s.fog),
         ...side(s.me, true, s.fog),
         ...rows,
+        ...scoreBar(s.me, s.op),
         ...[
           [s.potions?.op, 21.2],
           [s.potions?.me, 55.6],
@@ -1648,7 +1738,7 @@
         $("game").prepend(
           el(
             "final",
-            `${T(D.result)}\n${m.players.map(pn).join(" vs ")}\n${m.score} | ${time} | ${new Date(m.end).toLocaleString()}\n${T(m.server.type)}${m.server.host ? ` (${m.server.host})` : ""}`,
+            `${T(D.result)}\n${m.players.map(pn).join(" vs ")}\n${m.score} | ${time} | ${new Date(m.end).toLocaleString()}\n${(m.infinite ?? m.mode === "infinite") ? "Infinite Gwent\n" : ""}${T(m.server.type)}${m.server.host ? ` (${m.server.host})` : ""}`,
           ),
         );
       }
@@ -1892,7 +1982,9 @@
         m = D.meta,
         first = states[0]?.s,
         head = [
-          "GWENT replay log",
+          (m?.infinite ?? m?.mode === "infinite")
+            ? "GWENT replay log (Infinite Gwent)"
+            : "GWENT replay log",
           (m?.players || [first?.me.name, first?.op.name]).map(pn).join(" vs "),
           [T(D.result), m?.score].filter(Boolean).join(" | "),
           m?.end ? new Date(m.end).toLocaleString() : "",
@@ -3340,7 +3432,7 @@
         let text = tt("last_saved");
         if (m) {
           const time = `${Math.floor(m.ms / 60000)}:${String(Math.floor(m.ms / 1000) % 60).padStart(2, "0")}`;
-          text = `${(m.players || []).map(pnGame).join(" vs ")}\n${m.score} | ${tt(m.reason)} | ${time}\n${new Date(m.end).toLocaleString()} | ${tt(m.server.type)}`;
+          text = `${(m.players || []).map(pnGame).join(" vs ")}\n${m.score} | ${tt(m.reason)} | ${time}\n${new Date(m.end).toLocaleString()} | ${tt(m.server.type)}${(m.infinite ?? m.mode === "infinite") ? " | Infinite Gwent" : ""}`;
         }
         choice(
           list,
@@ -3467,6 +3559,7 @@
     };
   }
   hook("startGame", start);
+  hook("endRound", () => rec?.roundTimes?.push(Date.now() - rec.start));
   hook("endGame", () => {
     const me = get(() => player_me.health, 1),
       op = get(() => player_op.health, 1);
