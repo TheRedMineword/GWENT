@@ -3,6 +3,10 @@ let IsNowCustom = false;
 // CONFIG
 // ===============================
 const IGNORE_PATTERNS = [
+  "InfiniteDuel",
+  "htmlVersionMatches",
+  "expected_html_version",
+  "isReadyLocked",
   "themeFireworksScreen",
   "themeFireworksNext",
   "fireworksLoading",
