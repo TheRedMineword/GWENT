@@ -1474,7 +1474,8 @@
         part("font-size:1.1cqw", String(op.won)),
         shield(op),
       );
-      bar.style.cssText += ";display:flex;align-items:center;gap:.5cqw;z-index:5";
+      bar.style.cssText +=
+        ";display:flex;align-items:center;gap:.5cqw;z-index:5";
       return [bar];
     }
     function side(p, me, fogged) {
