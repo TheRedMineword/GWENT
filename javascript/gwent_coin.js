@@ -902,8 +902,10 @@ async function displayGameEndCoin(
     document.getElementById("gwent-end-coin")?.remove();
 
     const rounds = (game && game.roundHistoryResults) || [];
-    const winsMe = rounds.filter((r) => r.winner === player_me).length;
-    const winsOp = rounds.filter((r) => r.winner === player_op).length;
+    // rounds erased by Master of Time stay listed but don't count
+    const counted = rounds.filter((r) => !r.wasWiped);
+    const winsMe = counted.filter((r) => r.winner === player_me).length;
+    const winsOp = counted.filter((r) => r.winner === player_op).length;
 
     const head =
       outcome === "me"

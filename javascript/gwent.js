@@ -1640,7 +1640,9 @@ socket.onmessage = async (event) => {
       console.log("[OPHAND]", cards_to_find, data?.isMeHand);
       // const card = player_op.hand.cards.find(c => c.filename === data.card.filename);
       card = null;
+      leaderPick = data.pick ?? null;
       await player_op.activateLeader();
+      leaderPick = null;
       try {
         console.log(
           "[OPHAND] post",
@@ -2658,6 +2660,7 @@ class Player {
                 var handData = await serializeCards(player_me.hand.cards);
                 var deckData = packDeck(player_me.deck.cards);
                 musterLog = [];
+                leaderPick = null;
                 console.log("HandData", handData);
                 try {
                   ErrorCatcher.softLock.moveStartedAt = Date.now();
@@ -2671,6 +2674,7 @@ class Player {
                   JSON.stringify({
                     type: "useLeader",
                     player: this.id,
+                    pick: leaderPick,
                     isMeHand: handData,
                     HandMePost: handData_after,
                     deckPre: deckData,

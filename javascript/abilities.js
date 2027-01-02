@@ -2118,62 +2118,41 @@ var ability_dict = {
   emhyr_relentless: {
     description: "",
     activated: async (card) => {
-      let resp = null;
-      let grave = board.getRow(card, "grave", card.holder.opponent());
-      if (grave.findCards((c) => c.isUnit()).length === 0) return;
+      const grave = board.getRow(card, "grave", card.holder.opponent());
 
       if (card.holder.controller instanceof ControllerOpponent) {
-        const newCard = await new Promise((resolve) => {
-          showSideTooltip("Waiting for opponent to draw a card");
-          const handleMessage = async (event) => {
-            const data = await recv_and_decomp(event);
-
-            if (data.type === "addCardHand") {
-              // Edit by Rick: Previously this would try to choose the card based on replicated index.
-              // But it looks like the array order isn't synchronized so now using filename instead.
-              // OLD: const drawnCard = grave.cards.filter(c => c.isUnit())[data.index]
-              const drawnCard = grave.cards.filter(
-                (c) => c.filename === data.card,
-              )[0];
-
-              if (drawnCard) {
-                drawnCard.holder = player_op;
-                resolve(drawnCard);
-              }
-            }
-          };
-          socket.addEventListener("message", handleMessage);
-        });
-        newCard.holder = player_op;
-        board.toHand(newCard, grave);
+        // the picked card arrives inside the useLeader payload
+        if (!leaderPick) return;
+        // match by filename, the grave order isn't synchronized
+        const drawnCard = grave.cards.find((c) => c.filename === leaderPick);
+        if (!drawnCard) {
+          console.warn("[EMHYR] card not in grave, passing", leaderPick);
+          return;
+        }
+        drawnCard.holder = player_op;
+        // finish the move before the hand is synced from the payload
+        await board.toHand(drawnCard, grave);
         return;
       }
+
+      if (!grave.findCards((c) => c.isUnit()).length) return;
       ignore_usage_duration_of_card_if_pass = true;
-      Carousel.curr.cancel();
+      Carousel.curr?.cancel();
+      let moving = null;
       await ui.queueCarousel(
         grave,
         1,
         (c, i) => {
-          let newCard = c.cards[i];
-          const resp = c.cards[i];
-          extraJSON.push(
-            JSON.stringify({ type: "addCardHand", card: resp.filename }),
-          );
-
-          console.log(
-            "extra json now",
-            extraJSON,
-            JSON.stringify({ type: "addCardHand", card: resp.filename }),
-          );
+          const newCard = c.cards[i];
+          leaderPick = newCard.filename;
           newCard.holder = card.holder;
-          board.toHand(newCard, grave);
-
-          // Edit by Rick: Adding a line here to actually return the card object, otherwise the gwent.js edit can't read filename.
+          moving = board.toHand(newCard, grave);
           return newCard;
         },
         (c) => c.isUnit(),
         true,
       );
+      await moving;
     },
     weight: (card, ai, max, data) =>
       ai.weightMedic(data, 0, card.holder.opponent()),
@@ -2917,13 +2896,14 @@ var ability_dict = {
       }
       await ui.notification("gaunter2", ui_display_times.faction_ability);
       // Remove previous round from history
-      _game.roundHistory.pop();
+      const erased = _game.roundHistory.pop();
       game.roundHistoryResults[game.roundHistoryResults.length - 1] = {
         ...game.roundHistoryResults[game.roundHistoryResults.length - 1],
         wasWiped: true,
         wipedreason: "gaunter_revert",
       };
       _game.roundCount--;
+      await window.infiniteReviveCrystal?.(erased);
 
       // Refund one gem to each player
       //    player_me.health = Math.min(player_me.health + 1, maxhealth);
@@ -3377,6 +3357,9 @@ async function playFakeCard(filename) {
   console.log("========== END playFakeCard ==========");
   //fakeHand.elem.remove();
 }
+
+// card picked by a leader ability, sent along in the useLeader payload
+let leaderPick = null;
 
 const ability_dict_base = deepClone(ability_dict);
 loadingscreenupdate(`Translating ability_dict`);

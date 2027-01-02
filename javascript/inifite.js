@@ -52,26 +52,8 @@
     @keyframes infinite-charge { to { background-position: 0 -1.6vw, 0 0; } }
     @keyframes infinite-ready { 0% { box-shadow: 0 0 0 #9fd8ff inset; background: #cfefff99; } 100% { box-shadow: 0 0 2.5vw #6a5cff inset; background: #cfefff00; } }
     body.infinite-fx #surrender-button { display: none !important; }
-    .infinite-pop {
-      position: fixed; animation: infinite-pop 1.4s ease-out forwards; z-index: 1800;
-      pointer-events: none; white-space: nowrap; background: #000e; color: #fff;
-      border: 2px solid #cf8e09; border-radius: 1em; padding: .1em .6em; font-weight: bold;
-      font-size: clamp(14px, 1.1vw, 24px); line-height: 1.3;
-    }
-    @keyframes infinite-pop { to { transform: translateY(-3em); opacity: 0; } }
   `;
   document.head.appendChild(style);
-
-  function popOnDeck(deck) {
-    const rect = deck.elem.getBoundingClientRect();
-    const pop = document.createElement("div");
-    pop.className = "infinite-pop";
-    pop.textContent = "\u221e";
-    pop.style.left = `${rect.left}px`;
-    pop.style.top = `${rect.top}px`;
-    document.body.appendChild(pop);
-    setTimeout(() => pop.remove(), 1500);
-  }
 
   function charge(player, level) {
     const box = player.elem_leader;
@@ -205,7 +187,6 @@
       this.cards.splice(at < 0 ? this.cards.length : at, 0, copy);
       this.addCardElement();
       this.resize();
-      popOnDeck(this);
     }
     return taken;
   };
@@ -463,7 +444,7 @@
     const dy = to.top + to.height / 2 - y;
     const at = (mx, my, size) =>
       `translate(calc(-50% + ${mx}px), calc(-50% + ${my}px)) scale(${size})`;
-    gem.animate(
+    const flight = gem.animate(
       [
         { transform: at(0, 0, 0.4), opacity: 0 },
         { transform: at(0, 0, 1.6), opacity: 1, offset: 0.4 },
@@ -471,11 +452,39 @@
         { transform: at(dx, dy, 0.7), opacity: 1 },
       ],
       { duration: 1800, easing: "ease-in-out" },
-    ).onfinish = () => {
+    );
+    return flight.finished.then(() => {
       gem.remove();
       if (!ended) showBar();
-    };
+    });
   }
+
+  // Master of Time: the lost crystal flies back from the score bar and reforms
+  window.infiniteReviveCrystal = async (erased) => {
+    const winner = erased?.winner;
+    if (!on() || ended || !winner) return; // a draw took no crystal
+    const loser = winner === player_me ? player_op : player_me;
+    const slot = document.getElementById(`gem1-${loser.tag}`);
+    const shield =
+      bar.querySelectorAll(".shield")[winner === player_me ? 0 : 1];
+    const flight = flyCrystal(shield, slot);
+    showBar(); // the win leaves the bar as the crystal takes off
+    showCounter(game.roundCount);
+    await flight;
+    if (!slot) return;
+    const rect = slot.getBoundingClientRect();
+    const ring = document.createElement("div");
+    ring.style.cssText = `position:fixed; z-index:1800; pointer-events:none; width:3vw; height:3vw; border-radius:50%; border:3px solid #4dc3ff; box-shadow:0 0 2vw #9a4dff, 0 0 1vw #3d6bff inset; left:${rect.left + rect.width / 2}px; top:${rect.top + rect.height / 2}px;`;
+    document.body.appendChild(ring);
+    ring.animate(
+      [
+        { transform: "translate(-50%,-50%) scale(.2)", opacity: 1 },
+        { transform: "translate(-50%,-50%) scale(3)", opacity: 0 },
+      ],
+      { duration: 800, easing: "ease-out" },
+    ).onfinish = () => ring.remove();
+    await animatePopFromObject(slot, "#9a4dff", "#3d6bff", true);
+  };
 
   const favicon = document.querySelector('link[rel="icon"]');
   const normalFavicon = favicon?.getAttribute("href");

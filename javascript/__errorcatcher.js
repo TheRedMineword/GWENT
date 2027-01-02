@@ -264,7 +264,7 @@ const ERRORS_KEY = "game_errors";
     activity(kind, type) {
       const now = Date.now();
       this.lastActivity = now;
-      if (["play", "useLeader", "pass"].includes(type)) {
+      if (["play", "useLeader", "pass", "SpecialAbility"].includes(type)) {
         this.moveStartedAt = 0;
         try {
           if (OpSync.dlg?.scan) OpSync.cancel();

@@ -3,6 +3,7 @@ let IsNowCustom = false;
 // CONFIG
 // ===============================
 const IGNORE_PATTERNS = [
+  "leaderPick",
   "InfiniteDuel",
   "htmlVersionMatches",
   "expected_html_version",

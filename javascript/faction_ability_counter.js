@@ -389,6 +389,9 @@ async function ability_turn_skiper() {
   if (ability_remove("me", turn_skipper_conf.actiavate)) {
     var now = Date.now();
     console.log("[TURN_SKIPER] Ability started");
+    try {
+      ErrorCatcher.softLock.moveStartedAt = Date.now();
+    } catch (_) {}
 
     const coin_toss = Math.random() < 0.5;
 
@@ -801,6 +804,9 @@ async function ability_counter_d20__me() {
     return false;
   }
   var now = Date.now();
+  try {
+    ErrorCatcher.softLock.moveStartedAt = Date.now();
+  } catch (_) {}
   tocar("ability_use_from_counter", false);
   let roll = Math.floor(Math.random() * 20) + 1;
   // debug
