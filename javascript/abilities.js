@@ -2514,35 +2514,92 @@ var ability_dict = {
   francesca_hope: {
     description: "",
     activated: async (card) => {
-      let close = board.getRow(card, "close");
-      let ranged = board.getRow(card, "ranged");
-      let cards = ability_dict["francesca_hope"].helper(card);
-      await Promise.all(
-        cards.map(
-          async (p) =>
-            await board.moveTo(p.card, p.row === close ? ranged : close, p.row),
-        ),
-      );
+      // one at a time: every move changes the bonuses and debuffs of two rows
+      for (const move of ability_dict["francesca_hope"].helper(card))
+        await board.moveTo(move.card, move.to, move.from);
     },
-    weight: (card) => {
-      let cards = ability_dict["francesca_hope"].helper(card);
-      return cards.reduce((a, c) => a + c.weight, 0);
-    },
+    weight: (card) =>
+      ability_dict["francesca_hope"]
+        .helper(card)
+        .reduce((a, move) => a + move.weight, 0),
+    // Plans the moves of "agile" and "all" cards without touching the board.
     helper: (card) => {
-      let close = board.getRow(card, "close");
-      let ranged = board.getRow(card, "ranged");
-      return validCards(close).concat(validCards(ranged));
-      function validCards(cont) {
-        return cont
-          .findCards((c) => c.row === "agile")
-          .filter((c) => dif(c, cont) > 0)
-          .map((c) => ({ card: c, row: cont, weight: dif(c, cont) }));
+      const targets = {
+        agile: ["close", "ranged"],
+        all: ["close", "ranged", "siege"],
+      };
+      // row effect cards stay where they were played
+      const fixed = [
+        "yrden",
+        "axii",
+        "axii_p",
+        "igni",
+        "darkstorm",
+        "quen",
+        "wshield",
+      ];
+      // copies of the rows: the score code reads cards and effects from these
+      const sim = {};
+      for (const name of targets.all) {
+        const row = board.getRow(card, name);
+        const copy = Object.create(row);
+        copy.cards = [...row.cards];
+        copy.effects = { ...row.effects, bond: { ...row.effects.bond } };
+        sim[name] = { row, copy };
       }
-      function dif(card, source) {
-        return (
-          (source === close ? ranged : close).calcCardScore(card) - card.power
-        );
+      const strength = (copy, c) => {
+        const pending = c.pendingScorch;
+        const power = copy.calcCardScore_work(c);
+        c.pendingScorch = pending; // scoring a Dark Storm row marks the card
+        const burns =
+          !c.hero && copy.cards.some((x) => x.filename === "darkstorm");
+        return burns || power >= killoverpowercard ? 0 : power;
+      };
+      const total = (copy) =>
+        copy.cards.reduce((sum, c) => sum + strength(copy, c), 0);
+      const shift = (c, from, to) => {
+        from.cards.splice(from.cards.indexOf(c), 1);
+        from.updateState(c, false);
+        to.cards.push(c);
+        to.updateState(c, true);
+      };
+
+      const movable = targets.all.flatMap((name) =>
+        sim[name].copy.cards
+          .filter((c) => targets[c.row] && !fixed.includes(c.filename))
+          .map((c) => ({ card: c, at: name })),
+      );
+      const moves = [];
+      // a move can open up another one, so look a few times
+      for (let pass = 0; pass < 3; pass++) {
+        let moved = false;
+        for (const item of movable) {
+          const c = item.card;
+          const here = sim[item.at].copy;
+          let best = null;
+          for (const name of targets[c.row]) {
+            if (name === item.at) continue;
+            const there = sim[name].copy;
+            const before = total(here) + total(there);
+            shift(c, here, there);
+            const gain = total(here) + total(there) - before;
+            shift(c, there, here);
+            if (gain > 0 && (!best || gain > best.gain)) best = { name, gain };
+          }
+          if (!best) continue;
+          shift(c, here, sim[best.name].copy);
+          moves.push({
+            card: c,
+            from: sim[item.at].row,
+            to: sim[best.name].row,
+            weight: best.gain,
+          });
+          item.at = best.name;
+          moved = true;
+        }
+        if (!moved) break;
       }
+      return moves;
     },
   },
   mediclove: {

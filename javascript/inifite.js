@@ -315,6 +315,17 @@
     return baseEndTurn.call(this);
   };
 
+  // Cards leaving the board can reach a grave late, so sweep a few times before
+  // the round starts: a card left on only one client would desync the match.
+  const GRAVE_SWEEPS = 4;
+  const GRAVE_SWEEP_GAP_MS = 400;
+  async function clearGraves() {
+    for (let i = 0; i < GRAVE_SWEEPS; i++) {
+      if (i) await sleep(GRAVE_SWEEP_GAP_MS);
+      players().forEach((p) => p.grave.reset());
+    }
+  }
+
   const baseStartRound = Game.prototype.startRound;
   Game.prototype.startRound = async function () {
     if (on()) {
@@ -335,8 +346,10 @@
               .join(","),
           );
       const grave = num(INFINITE.grave_clear_rounds);
-      if (played && grave && played % grave === 0)
-        players().forEach((p) => p.grave.reset());
+      if (played && grave && played % grave === 0) {
+        await clearGraves();
+        if (ended) return;
+      }
       const every = num(INFINITE.bonus_every_rounds);
       if (played && every && played % every === 0) await bonus();
       await topUp();
@@ -464,10 +477,15 @@
     };
   }
 
+  const favicon = document.querySelector('link[rel="icon"]');
+  const normalFavicon = favicon?.getAttribute("href");
   setInterval(() => {
     document
       .getElementById("session-start-control")
       ?.classList.toggle("infinite-glow", on());
+    const icon = on() ? "inflogo.png" : normalFavicon;
+    if (favicon && favicon.getAttribute("href") !== icon)
+      favicon.setAttribute("href", icon);
   }, 500);
 
   let round = 1;

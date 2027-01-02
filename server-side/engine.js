@@ -339,9 +339,26 @@ const CLOCK_CONFIG_SOURCES = [
   `${process.env.GWENT_URL_COIN || "https://theredmineword.github.io/GWENT/"}${CLOCK_CONFIG_PATH}`,
 ];
 let themeSchedule = null;
-console.log(`[fireworks and other config]: ${JSON.stringify(CLOCK_CONFIG_SOURCES)}, ${JSON.stringify(themeSchedule)}`)
+let clockConfigSource = null;
+
+// one summary line for all remote configs, printed only when something changes
+let configLogTimer = null;
+let lastConfigLog = "";
+function logConfig() {
+  clearTimeout(configLogTimer);
+  configLogTimer = setTimeout(() => {
+    const t = trafficMonitor || {};
+    const line =
+      `[config] fireworks: now=${isFireworksTime()} every=${SERVER_FIREWORKS_CHECK_MS}ms chance=${SERVER_FIREWORKS_CHANCE} clock=${clockConfigSource || "unavailable"}` +
+      ` | traffic: auth=${auth_needed} ping=${t.askForPing} window=${t.recive_window} close=${t.firewsclose} ws=${t.wsversion}` +
+      ` blocked=${JSON.stringify(t.blockedDomains || [])} ignorefork=${JSON.stringify(t.ignorefork || [])}` +
+      ` | coin: ${JSON.stringify(random_coin)}`;
+    if (line !== lastConfigLog) console.log((lastConfigLog = line));
+  }, 2000);
+}
 
 async function updateThemeSchedule() {
+  const errors = [];
   for (const url of CLOCK_CONFIG_SOURCES) {
     try {
       const res = await fetch(`${url}?d=${Date.now()}`, { signal: AbortSignal.timeout(5000) });
@@ -349,13 +366,15 @@ async function updateThemeSchedule() {
       const raw = Buffer.from(await res.arrayBuffer());
       const text = raw[0] === 0x7b ? raw.toString() : zlib.inflateRawSync(raw).toString();
       themeSchedule = JSON.parse(text).graphic;
-      console.log(`[fireworks] clock config loaded from ${url}, fireworks now: ${isFireworksTime()}`);
+      clockConfigSource = url;
+      logConfig();
       return;
     } catch (e) {
-      console.log(`[fireworks] clock config unavailable at ${url}: ${e.message}`);
+      errors.push(`${url}: ${e.message}`);
     }
   }
-  console.log(`[Board themeschedule updated]: ${JSON.stringify(themeSchedule)}`)
+  console.warn(`[fireworks] clock config unavailable (${errors.join("; ")})`);
+  logConfig();
 }
 
 function isFireworksTime(now = Date.now()) {
@@ -637,14 +656,7 @@ async function updateTrafficMonitor() {
       SERVER_FIREWORKS_CHECK_MS = checkMs;
       startFireworksTimer();
     }
-    console.log(`[fireworks] every ${SERVER_FIREWORKS_CHECK_MS} ms, chance ${SERVER_FIREWORKS_CHANCE}`);
-
-    console.log(
-      `[TrafficMonitor] Updated \`${JSON.stringify(trafficMonitor)}\` + auth \`${auth_needed}\``,
-    );
-    console.log(
-      `[TrafficMonitor] blockedDomains = ${JSON.stringify(trafficMonitor.blockedDomains || [])}`,
-    );
+    logConfig();
   } catch (err) {
     console.error("[TrafficMonitor]", err);
   }
@@ -709,14 +721,10 @@ async function updateRandomCoin() {
     // Update the global variable
     random_coin = config;
 
-    console.warn(
-      `[CoinWatcher] random_coin updated: \`${JSON.stringify(random_coin)}\` ${CONFIG_URL}`,
-    ); //,
-    // response, config, CONFIG_URL);
+    logConfig();
   } catch (err) {
     console.error("[CoinWatcher]", err);
   }
-  console.log(`[CoinWatcher] now \`${JSON.stringify(random_coin)}\``);
 }
 
 intervals.push(setInterval(reloadConfigs, 15 * 60 * 1000));

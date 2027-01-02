@@ -1,7 +1,7 @@
 "use strict";
 
 window.InfiniteDuel = (() => {
-  const EGG_TITLE = "Gwent - (Infite)player";
+  const EGG_TITLE = "Gwent - (Infinite)player";
   const LOBBY_VOTE = false;
   const inDuel = () => !!(window.__dcDuel?.active || window.__dcDuel?.bonded);
   const tr = (key) => getTranslation(`ui.infinite_duel.${key}`);

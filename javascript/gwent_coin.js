@@ -997,8 +997,10 @@ async function displayGameEndCoin(
 #gwent-end-coin .ge-rounds{
     display:flex; flex-direction:column; gap:.4vh; width:100%;
     font-size:clamp(15px,1.2vw,26px); text-shadow:0 0 8px #000;
+    max-height:40vh; overflow-y:auto; overscroll-behavior:contain;
 }
 #gwent-end-coin .ge-row{
+    flex:none;
     display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:.8em;
     padding:.35em .8em; border-radius:8px; opacity:0;
     background:rgba(0,0,0,.45); border:1px solid rgba(216,188,125,.28);
@@ -1190,10 +1192,15 @@ async function displayGameEndCoin(
     // results start fading in while the coin is still travelling
     fadeUp(titleEl, MOVE * 0.45);
     fadeUp(scoreEl, MOVE * 0.45 + 120);
-    roundsEl
-      .querySelectorAll(".ge-row")
-      .forEach((row, i) => fadeUp(row, MOVE * 0.45 + 220 + i * 120));
-    const t = MOVE * 0.45 + 220 + rounds.length * 120;
+    roundsEl.querySelectorAll(".ge-row").forEach((row, i) =>
+      // opacity only: sliding rows up from below briefly overflows the list
+      A(row, [{ opacity: 0 }, { opacity: 1 }], {
+        duration: 350,
+        delay: MOVE * 0.45 + 220 + Math.min(i, 8) * 120,
+        easing: "ease-out",
+      }),
+    );
+    const t = MOVE * 0.45 + 220 + Math.min(rounds.length, 9) * 120;
     if (extraLine) fadeUp(extraEl, t);
     if (autoReturn) fadeUp(countEl, t + 100);
     fadeUp(btn, t + 100);

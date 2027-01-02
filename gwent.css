@@ -1213,6 +1213,11 @@ html {
 }
 
 */
+#end-text {
+    max-height: 26vw;
+    overflow-y: auto;
+}
+
 #end-screen button {
     position: absolute;
     top: 87%;
